@@ -116,6 +116,29 @@ function pickLabelColumn(rows: UnknownRow[], valueColumn: string): string | null
   return candidates[0];
 }
 
+const GROWTH_QUESTION_RE = /\b(grow|growth|decline|declined|drop|dropped|change|delta|increase|decrease|yoy|year[- ]over[- ]year|mom|month[- ]over[- ]month|percent(?:age)?|rate)\b/i;
+const SHARE_DONUT_RE = /\b(share|mix|proportion|pie|donut|contribution)\b/i;
+
+/** Pick the metric column that best matches what the user actually asked. */
+function selectMetricForQuestion(
+  row: UnknownRow,
+  metricColumns: string[],
+  question?: string,
+): string | null {
+  if (!metricColumns.length) return null;
+
+  if (question && GROWTH_QUESTION_RE.test(question) && !SHARE_DONUT_RE.test(question)) {
+    const pctChange = metricColumns.find((col) => /(growth|change|yoy|mom|delta).*(pct|percent|rate)|^(pct|percent).*change/i.test(col));
+    if (pctChange) return pctChange;
+    const anyPct = metricColumns.find((col) => isPercentColumn(col));
+    if (anyPct) return anyPct;
+    const anyChange = metricColumns.find((col) => /(change|delta|diff|growth)/i.test(col));
+    if (anyChange) return anyChange;
+  }
+
+  return pickMetricColumn(row) ?? metricColumns[0];
+}
+
 /** Convert an untrusted result payload into rich, chart-ready data.
  * Preserves negative values for diverging bars and optionally aggregates
  * tail categories into an "Other" bucket for part-to-whole donuts. */
@@ -124,6 +147,7 @@ export function mapRowsToChartData(
   options?: {
     limit?: number;
     metricColumn?: string;
+    question?: string;
     aggregateTailAsOther?: boolean;
   },
 ): ChartData | null {
@@ -136,8 +160,7 @@ export function mapRowsToChartData(
   const requested = options?.metricColumn;
   const valueColumn =
     (requested && metricColumns.includes(requested) ? requested : null) ??
-    pickMetricColumn(firstRow) ??
-    metricColumns[0];
+    selectMetricForQuestion(firstRow, metricColumns, options?.question);
   if (!valueColumn) return null;
 
   const labelColumn = pickLabelColumn(validRows, valueColumn);

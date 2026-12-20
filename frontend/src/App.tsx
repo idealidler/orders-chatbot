@@ -55,10 +55,6 @@ function App() {
     void submitQuestion(text);
   }
 
-  function handleRegenerate(text: string) {
-    void submitQuestion(text, { bypassCache: true });
-  }
-
   return (
     <div className="flex h-screen flex-col bg-[var(--canvas)] text-[var(--ink)]">
       <Header
@@ -106,7 +102,6 @@ function App() {
               <AssistantMessage
                 key={msg.id}
                 message={msg}
-                onRegenerate={() => handleRegenerate(msg.question)}
                 onSelectView={(nextView) => setView(msg.id, nextView)}
                 onFollowUp={handleRunImmediate}
               />

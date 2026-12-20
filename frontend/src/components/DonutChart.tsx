@@ -128,8 +128,8 @@ export function DonutChart({ rows }: { rows: unknown }) {
   const chart = mapRowsToChartData(rows, { limit: 6, aggregateTailAsOther: true });
   if (!chart || chart.total <= 0) return <ChartEmptyState />;
   return (
-    <figure className="rounded-lg border border-[var(--border)] bg-[var(--surface)] p-4 sm:p-5" aria-label={`Donut chart: ${chart.title}`}>
-      <figcaption className="mb-3 text-sm font-semibold text-[var(--ink)]">{chart.title}</figcaption>
+    <figure className="rounded-lg bg-[var(--surface-subtle)]/40 px-4 py-4 sm:px-5" aria-label={`Donut chart: ${chart.title}`}>
+      <figcaption className="mb-3 text-xs font-semibold text-[var(--ink)]">{chart.title}</figcaption>
       <DonutView chart={chart} />
     </figure>
   );

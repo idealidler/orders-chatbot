@@ -27,12 +27,10 @@ export function UserMessage({ message }: { message: Extract<ChatMessage, { role:
 
 export function AssistantMessage({
   message,
-  onRegenerate,
   onSelectView,
   onFollowUp,
 }: {
   message: Extract<ChatMessage, { role: "assistant" }>;
-  onRegenerate: () => void;
   onSelectView: (view: "chart" | "table") => void;
   onFollowUp: (question: string) => void;
 }) {
@@ -42,12 +40,12 @@ export function AssistantMessage({
 
   return (
     <div className={`mx-auto w-full ${isWide ? "max-w-5xl" : "max-w-3xl"} transition-[max-width] duration-200`}>
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-xs sm:px-6 sm:py-5">
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-xs sm:px-6">
         <AssistantBubble
           result={message.result}
+          question={message.question}
           view={message.view}
           onSelectView={onSelectView}
-          onRegenerate={onRegenerate}
           onFollowUp={onFollowUp}
         />
       </div>
