@@ -10,6 +10,7 @@ import {
   TypingIndicator,
   UserMessage,
 } from "./components/MessageBubbles";
+import { WordCloudReveal } from "./components/WordCloudReveal";
 import { useConversation } from "./hooks/useConversation";
 import { useTheme } from "./hooks/useTheme";
 import type { DrawerTab } from "./types";
@@ -74,9 +75,12 @@ function App() {
         ref={scrollContainerRef}
         id="conversation"
         aria-label="Conversation"
-        className="flex-1 overflow-y-auto px-4 pb-8 pt-6 sm:px-6"
+        className="relative flex-1 overflow-y-auto px-4 pb-8 pt-6 sm:px-6"
       >
-        <div className="flex flex-col gap-5">
+        {messages.length === 0 && (
+          <WordCloudReveal containerRef={scrollContainerRef} />
+        )}
+        <div className="relative z-10 flex flex-col gap-5">
           {messages.length === 0 && (
             <EmptyState
               onSelectExample={handleRunImmediate}

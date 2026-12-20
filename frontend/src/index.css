@@ -170,6 +170,84 @@ textarea:focus-visible {
   animation-delay: 360ms;
 }
 
+/* Home-page hidden analytics-engineering word cloud (morphing torch reveal) */
+.wc-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  --mx: -300px;
+  --my: -300px;
+  -webkit-mask-image: radial-gradient(ellipse 175px 138px at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.85) 55%, transparent 100%);
+  mask-image: radial-gradient(ellipse 175px 138px at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.85) 55%, transparent 100%);
+}
+
+.wc-layer.is-visible {
+  opacity: 1;
+}
+
+.wc-word {
+  position: absolute;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+
+.wc-tone-1 {
+  color: var(--chart-1);
+  opacity: 0.44;
+}
+.wc-tone-2 {
+  color: var(--chart-2);
+  opacity: 0.38;
+}
+.wc-tone-3 {
+  color: var(--muted);
+  opacity: 0.36;
+}
+
+.wc-blob-shape {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  width: 290px;
+  height: 240px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 260ms ease;
+  background: radial-gradient(
+    circle at 38% 40%,
+    color-mix(in srgb, var(--chart-1) 18%, transparent),
+    color-mix(in srgb, var(--chart-2) 12%, transparent) 55%,
+    transparent 78%
+  );
+  border-radius: 58% 42% 52% 48% / 44% 58% 42% 56%;
+  animation: wc-blob-morph 7s ease-in-out infinite;
+  filter: blur(8px);
+}
+
+.wc-blob-shape.is-visible {
+  opacity: 1;
+}
+
+@keyframes wc-blob-morph {
+  0%,
+  100% {
+    border-radius: 58% 42% 52% 48% / 44% 58% 42% 56%;
+  }
+  33% {
+    border-radius: 42% 58% 44% 56% / 56% 42% 58% 44%;
+  }
+  66% {
+    border-radius: 50% 50% 60% 40% / 48% 55% 45% 52%;
+  }
+}
+
 /* Slim scrollbars tuned to the midnight/air-slate palette. */
 * {
   scrollbar-width: thin;
