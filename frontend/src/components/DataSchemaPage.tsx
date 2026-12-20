@@ -1,120 +1,98 @@
 const columnGroups: { title: string; columns: [string, string][] }[] = [
   {
-    title: "Order details",
+    title: "Order details (obt_orders)",
     columns: [
-      ["order_id", "The unique identifier for a customer order. One order can include several products."],
-      ["order_date", "The date the order was placed. Used for all trend, year, and month questions."],
-      ["order_status", "Where the order stands today: Processing, Completed, Cancelled, or Returned."],
+      ["order_id", "Unique identifier for a customer order. Multiple line items share the same order_id."],
+      ["order_date", "Date the order was placed. Used for all trend, year, and month questions."],
+      ["order_status", "Current status: Processing, Completed, Cancelled, or Returned."],
+      ["is_completed_order", "True when order_status is Completed — default filter for revenue and AOV."],
     ],
   },
   {
-    title: "Product & revenue",
+    title: "Product & revenue (obt_orders)",
     columns: [
-      ["product_name", "The name of the product on a given order line."],
-      ["category", "The product's category: Electronics, Furniture, or Accessories."],
-      ["price", "The unit price of the product at the time it was sold."],
-      ["quantity", "How many units of the product were purchased on that line."],
-      ["line_item_revenue", "Revenue for that line item (price × quantity). This is the source of truth for all revenue figures."],
+      ["product_name", "Product name on the line item."],
+      ["category", "Electronics, Furniture, or Accessories."],
+      ["price", "Unit price at sale time (DECIMAL(10,2))."],
+      ["quantity", "Units purchased on that line (integer)."],
+      ["line_item_revenue", "Precomputed price × quantity (DECIMAL(12,2))."],
     ],
   },
   {
-    title: "Customer details",
+    title: "Customer summary (dim_customers)",
     columns: [
-      ["customer_id", "The unique identifier for the customer who placed the order."],
-      ["first_name", "The customer's first name."],
-      ["segment", "The customer's business segment: Enterprise, Mid-Market, or SMB."],
-      ["region", "The customer's geographic region: North America, Europe, Asia, or LATAM."],
-      ["signup_date", "The date the customer first signed up."],
+      ["customer_id", "Unique ID across all 500 registered customers, including inactive accounts."],
+      ["segment", "Enterprise, Mid-Market, or SMB."],
+      ["region", "North America, Europe, Asia, or LATAM."],
+      ["signup_date", "Date the customer signed up."],
+      ["has_placed_order", "False for customers who have never placed an order (4 accounts)."],
+      ["total_orders", "All-time order count across all statuses (0 if none)."],
+      ["completed_revenue", "All-time lifetime Completed revenue (never filtered by date)."],
     ],
   },
 ];
 
-const exampleCategories: { title: string; examples: string[] }[] = [
-  {
-    title: "Revenue & growth",
-    examples: [
-      "What's our total revenue this year?",
-      "What's the year-over-year revenue growth?",
-      "Show a chart of monthly revenue for 2025.",
-    ],
-  },
-  {
-    title: "Product performance",
-    examples: ["What are the top 5 categories by revenue?", "Which category has the highest average order value?"],
-  },
-  {
-    title: "Customers & regions",
-    examples: ["How does revenue break down by customer segment?", "Which region generates the most revenue?"],
-  },
-  {
-    title: "Order health",
-    examples: ["What percentage of orders are cancelled or returned?", "How many orders are currently in Processing status?"],
-  },
+const examplePrompts = [
+  "How did monthly revenue trend in 2025?",
+  "Which products generate the most revenue?",
+  "What share of revenue comes from each region?",
+  "How much did revenue grow or decline year over year?",
 ];
 
-export function DataSchemaPage() {
+export function DataSchemaPage({ onSelectExample }: { onSelectExample?: (question: string) => void }) {
   return (
-    <div className="mx-auto max-w-3xl space-y-10 px-4 py-10 sm:px-6">
+    <div className="space-y-8">
       <section>
-        <p className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">About the data</p>
-        <h2 className="font-display mt-1.5 text-2xl font-semibold tracking-tight text-stone-950 dark:text-white">
-          A single table of e-commerce orders
+        <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
+          Two analytics marts grounded in dbt
         </h2>
-        <p className="mt-3 text-sm leading-relaxed text-stone-600 dark:text-stone-300">
-          Every answer in this chatbot comes from one dataset: a table of e-commerce order line items, called{" "}
-          <code className="rounded bg-stone-100 px-1.5 py-0.5 text-xs font-medium text-stone-700 dark:bg-stone-800 dark:text-stone-200">
-            obt_orders
-          </code>
-          . Each row represents one product on one order — so an order with three products appears as three rows,
-          all sharing the same <code className="rounded bg-stone-100 px-1 py-0.5 text-xs dark:bg-stone-800">order_id</code>.
-          It combines order, product, and customer information in one place so questions can be answered without
-          needing to know how the underlying systems are joined together.
+        <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+          Every answer queries either <code className="font-mono-sql rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-xs text-[var(--ink)]">obt_orders</code>{" "}
+          (7,407 order line items) or <code className="font-mono-sql rounded bg-[var(--surface-subtle)] px-1 py-0.5 text-xs text-[var(--ink)]">dim_customers</code>{" "}
+          (500 registered customers, including zero-order accounts).
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
+          Revenue defaults to <strong className="font-semibold text-[var(--ink)]">Completed orders only</strong>. Ask for{" "}
+          <em>gross revenue</em> or a status breakdown to include Cancelled, Returned, or Processing orders.
         </p>
       </section>
 
-      <section>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">Columns available</h3>
-        <div className="mt-4 space-y-6">
-          {columnGroups.map((group) => (
-            <div key={group.title}>
-              <p className="mb-2 text-sm font-semibold text-stone-800 dark:text-stone-100">{group.title}</p>
-              <div className="overflow-hidden rounded-xl border border-stone-200 dark:border-stone-800">
-                {group.columns.map(([name, description], i) => (
-                  <div
-                    key={name}
-                    className={`flex flex-col gap-1 px-4 py-3 sm:flex-row sm:items-start sm:gap-4 ${
-                      i % 2 === 0 ? "bg-white dark:bg-stone-900" : "bg-stone-50/70 dark:bg-stone-800/40"
-                    }`}
-                  >
-                    <code className="shrink-0 text-xs font-semibold text-amber-700 sm:w-40 dark:text-amber-400">{name}</code>
-                    <p className="text-sm text-stone-600 dark:text-stone-300">{description}</p>
-                  </div>
-                ))}
-              </div>
+      <section className="space-y-5">
+        <h3 className="text-xs font-semibold text-[var(--muted)]">Available columns</h3>
+        {columnGroups.map((group) => (
+          <div key={group.title}>
+            <p className="mb-1.5 text-xs font-semibold text-[var(--ink)]">{group.title}</p>
+            <div className="overflow-hidden rounded-lg border border-[var(--border)]">
+              {group.columns.map(([name, description], i) => (
+                <div
+                  key={name}
+                  className={`flex flex-col gap-0.5 px-3.5 py-2.5 sm:flex-row sm:items-start sm:gap-3 ${
+                    i % 2 === 0 ? "bg-[var(--surface)]" : "bg-[var(--surface-subtle)]/45"
+                  }`}
+                >
+                  <code className="font-mono-sql shrink-0 text-[11px] font-medium text-[var(--accent-ink)] sm:w-40">
+                    {name}
+                  </code>
+                  <p className="text-xs leading-relaxed text-[var(--muted)]">{description}</p>
+                </div>
+              ))}
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </section>
 
       <section>
-        <h3 className="text-sm font-semibold uppercase tracking-wide text-stone-400 dark:text-stone-500">
-          Questions that provide real business value
-        </h3>
-        <p className="mt-2 text-sm text-stone-600 dark:text-stone-300">
-          A few starting points — try asking these directly in the Chat tab, or rephrase them in your own words.
-        </p>
-        <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {exampleCategories.map((group) => (
-            <div key={group.title} className="rounded-xl border border-stone-200 p-4 dark:border-stone-800">
-              <p className="mb-2 text-sm font-semibold text-stone-800 dark:text-stone-100">{group.title}</p>
-              <ul className="space-y-1.5 text-sm text-stone-600 dark:text-stone-300">
-                {group.examples.map((example) => (
-                  <li key={example} className="leading-snug">
-                    “{example}”
-                  </li>
-                ))}
-              </ul>
-            </div>
+        <h3 className="mb-2 text-xs font-semibold text-[var(--muted)]">Try a question</h3>
+        <div className="flex flex-col gap-1.5">
+          {examplePrompts.map((prompt) => (
+            <button
+              key={prompt}
+              type="button"
+              onClick={() => onSelectExample?.(prompt)}
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2.5 text-left text-xs font-medium text-[var(--ink)] transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/40 hover:text-[var(--accent-ink)]"
+            >
+              {prompt}
+            </button>
           ))}
         </div>
       </section>

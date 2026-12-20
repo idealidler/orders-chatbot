@@ -12,8 +12,8 @@ renamed as (
         order_id,
         product_name,
         category,
-        cast(price as numeric) as price,
-        cast(quantity as numeric) as quantity
+        cast(price as decimal(10, 2)) as price,
+        cast(quantity as integer) as quantity
     from source
 
 )

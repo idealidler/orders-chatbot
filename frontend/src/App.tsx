@@ -1,30 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import { Composer } from "./components/Composer";
-import { DataSchemaPage } from "./components/DataSchemaPage";
 import { EmptyState } from "./components/EmptyState";
 import { Header } from "./components/Header";
-import { AssistantMessage, ErrorMessage, TypingIndicator, UserMessage } from "./components/MessageBubbles";
-import { MethodologyPage } from "./components/MethodologyPage";
+import { InfoDrawer } from "./components/InfoDrawer";
+import {
+  AssistantMessage,
+  ErrorMessage,
+  RefusalMessage,
+  TypingIndicator,
+  UserMessage,
+} from "./components/MessageBubbles";
 import { useConversation } from "./hooks/useConversation";
 import { useTheme } from "./hooks/useTheme";
-import type { Tab } from "./types";
+import type { DrawerTab } from "./types";
 
 function App() {
   const { theme, toggleTheme } = useTheme();
-  const { messages, loading, slowRequest, submitQuestion, setFeedback, toggleView, clearConversation } =
-    useConversation();
+  const {
+    messages,
+    loading,
+    loadingStage,
+    contextTurnsCount,
+    submitQuestion,
+    stopRequest,
+    setView,
+    clearConversation,
+  } = useConversation();
   const [question, setQuestion] = useState("");
-  const [activeTab, setActiveTab] = useState<Tab>("chat");
-  const conversationEndRef = useRef<HTMLDivElement>(null);
+  const [activeDrawer, setActiveDrawer] = useState<DrawerTab | null>(null);
+  const scrollContainerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
-    conversationEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    requestAnimationFrame(() => {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    });
   }, [messages, loading]);
-
-  function handleSelectQuestion(value: string) {
-    setQuestion(value);
-    setActiveTab("chat");
-  }
 
   function handleSubmit() {
     const value = question;
@@ -32,63 +44,93 @@ function App() {
     void submitQuestion(value);
   }
 
-  function regenerate(questionText: string) {
-    void submitQuestion(questionText);
+  function handleStop() {
+    const restored = stopRequest();
+    if (restored) setQuestion(restored);
+  }
+
+  function handleRunImmediate(text: string) {
+    setQuestion("");
+    void submitQuestion(text);
+  }
+
+  function handleRegenerate(text: string) {
+    void submitQuestion(text, { bypassCache: true });
   }
 
   return (
-    <div className="flex h-screen flex-col bg-stone-50 text-stone-900 dark:bg-stone-950 dark:text-stone-100">
+    <div className="flex h-screen flex-col bg-[var(--canvas)] text-[var(--ink)]">
       <Header
         theme={theme}
         onToggleTheme={toggleTheme}
-        activeTab={activeTab}
-        onSelectTab={setActiveTab}
+        activeDrawer={activeDrawer}
+        onOpenDrawer={(tab) => setActiveDrawer((curr) => (curr === tab ? null : tab))}
         hasMessages={messages.length > 0}
+        loading={loading}
         onClear={clearConversation}
       />
 
-      {activeTab === "data" && (
-        <main className="flex-1 overflow-y-auto">
-          <DataSchemaPage />
-        </main>
-      )}
-      {activeTab === "methodology" && (
-        <main className="flex-1 overflow-y-auto">
-          <MethodologyPage />
-        </main>
-      )}
-      {activeTab === "chat" && (
-        <>
-          <main id="conversation" aria-label="Conversation" className="flex-1 overflow-y-auto px-4 py-6 sm:px-6">
-            <div className="mx-auto flex max-w-3xl flex-col gap-5">
-              {messages.length === 0 && <EmptyState onSelectExample={handleSelectQuestion} />}
+      <main
+        ref={scrollContainerRef}
+        id="conversation"
+        aria-label="Conversation"
+        className="flex-1 overflow-y-auto px-4 pb-8 pt-6 sm:px-6"
+      >
+        <div className="flex flex-col gap-5">
+          {messages.length === 0 && (
+            <EmptyState
+              onSelectExample={handleRunImmediate}
+              onOpenSchema={() => setActiveDrawer("data")}
+            />
+          )}
 
-              {messages.map((msg, i) => {
-                if (msg.role === "user") return <UserMessage key={i} message={msg} />;
-                if (msg.role === "assistant-error") return <ErrorMessage key={i} message={msg} />;
-                return (
-                  <AssistantMessage
-                    key={i}
-                    message={msg}
-                    onFeedback={(feedback) => setFeedback(i, feedback)}
-                    onRegenerate={() => regenerate(msg.question)}
-                    onToggleView={() => toggleView(i)}
-                  />
-                );
-              })}
+          {messages.map((msg) => {
+            if (msg.role === "user") return <UserMessage key={msg.id} message={msg} />;
+            if (msg.role === "assistant-refusal") {
+              return (
+                <RefusalMessage
+                  key={msg.id}
+                  message={msg}
+                  onSelectSuggestion={handleRunImmediate}
+                />
+              );
+            }
+            if (msg.role === "assistant-error") {
+              return <ErrorMessage key={msg.id} message={msg} onRetry={handleRunImmediate} />;
+            }
+            return (
+              <AssistantMessage
+                key={msg.id}
+                message={msg}
+                onRegenerate={() => handleRegenerate(msg.question)}
+                onSelectView={(nextView) => setView(msg.id, nextView)}
+                onFollowUp={handleRunImmediate}
+              />
+            );
+          })}
 
-              {loading && <TypingIndicator slow={slowRequest} />}
-              <div ref={conversationEndRef} />
-            </div>
-          </main>
+          {loading && <TypingIndicator stage={loadingStage} />}
+        </div>
+      </main>
 
-          <Composer question={question} onChange={setQuestion} onSubmit={handleSubmit} loading={loading} />
-        </>
-      )}
+      <Composer
+        question={question}
+        onChange={setQuestion}
+        onSubmit={handleSubmit}
+        onStop={handleStop}
+        loading={loading}
+        contextTurnsCount={contextTurnsCount}
+        onClear={clearConversation}
+      />
+
+      <InfoDrawer
+        activeTab={activeDrawer}
+        onSelectTab={setActiveDrawer}
+        onClose={() => setActiveDrawer(null)}
+        onRunExample={handleRunImmediate}
+      />
     </div>
   );
 }
 
 export default App;
-
-

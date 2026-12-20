@@ -1,30 +1,57 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { formatColumnName, formatValue } from "../utils/format";
 import { DownloadIcon } from "./icons";
 
-export function ResultTable({ rows }: { rows: Record<string, unknown>[] }) {
+const PAGE_SIZE = 10;
+
+function escapeCsvCell(value: unknown): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  // Neutralize spreadsheet formula injection while preserving normal numbers.
+  const safe =
+    typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function compareCells(a: unknown, b: unknown): number {
+  if (a === null || a === undefined) return b === null || b === undefined ? 0 : 1;
+  if (b === null || b === undefined) return -1;
+  if (typeof a === "number" && typeof b === "number") return a - b;
+  if (typeof a === "boolean" && typeof b === "boolean") return Number(a) - Number(b);
+  return String(a).localeCompare(String(b), undefined, { numeric: true });
+}
+
+export function ResultTable({ rows, truncated = false }: { rows: Record<string, unknown>[]; truncated?: boolean }) {
   const [sort, setSort] = useState<{ column: string; direction: "asc" | "desc" } | null>(null);
   const [page, setPage] = useState(0);
 
+  const columns = useMemo(() => (rows.length > 0 ? Object.keys(rows[0]) : []), [rows]);
+  const numericCols = useMemo(() => {
+    const set = new Set<string>();
+    for (const col of columns) {
+      if (rows.slice(0, 20).some((r) => typeof r[col] === "number")) {
+        set.add(col);
+      }
+    }
+    return set;
+  }, [columns, rows]);
+
+  const sortedRows = useMemo(() => {
+    if (!sort) return rows;
+    const multiplier = sort.direction === "asc" ? 1 : -1;
+    return [...rows].sort((a, b) => compareCells(a[sort.column], b[sort.column]) * multiplier);
+  }, [rows, sort]);
+
   if (rows.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-stone-300 px-4 py-5 text-sm text-stone-500 dark:border-stone-700 dark:text-stone-400">
+      <p className="rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-4 text-xs text-[var(--muted)]">
         No matching records were found.
       </p>
     );
   }
 
-  const pageSize = 10;
-  const columns = Object.keys(rows[0]);
-  const sortedRows = sort
-    ? [...rows].sort((a, b) => {
-        const left = String(a[sort.column] ?? "");
-        const right = String(b[sort.column] ?? "");
-        return left.localeCompare(right, undefined, { numeric: true }) * (sort.direction === "asc" ? 1 : -1);
-      })
-    : rows;
-  const pageCount = Math.ceil(sortedRows.length / pageSize);
-  const visibleRows = sortedRows.slice(page * pageSize, (page + 1) * pageSize);
+  const pageCount = Math.ceil(sortedRows.length / PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(pageCount - 1, 0));
+  const visibleRows = sortedRows.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   function toggleSort(column: string) {
     setPage(0);
@@ -36,10 +63,11 @@ export function ResultTable({ rows }: { rows: Record<string, unknown>[] }) {
   }
 
   function exportCsv() {
-    const csv = [columns, ...sortedRows.map((row) => columns.map((column) => JSON.stringify(row[column] ?? "")))]
-      .map((line) => line.join(","))
-      .join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    const csv = [
+      columns.map(escapeCsvCell).join(","),
+      ...sortedRows.map((row) => columns.map((column) => escapeCsvCell(row[column])).join(",")),
+    ].join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = "orders-results.csv";
@@ -48,79 +76,96 @@ export function ResultTable({ rows }: { rows: Record<string, unknown>[] }) {
   }
 
   return (
-    <div className="space-y-3">
-      {rows.length > 100 && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-          Large result set — showing {pageSize} rows at a time.
-        </p>
-      )}
-      <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-        <span className="font-medium">{rows.length.toLocaleString()} results</span>
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
+        <span className="font-medium tabular-nums">
+          {rows.length.toLocaleString()} {rows.length === 1 ? "row" : "rows"}
+          {truncated ? " (capped — narrow filters for full set)" : ""}
+        </span>
         <button
           type="button"
           onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 rounded-md border border-stone-200 px-2.5 py-1.5 font-medium text-stone-700 transition hover:border-stone-300 hover:bg-stone-50 dark:border-stone-700 dark:text-stone-200 dark:hover:bg-stone-800"
+          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
         >
-          <DownloadIcon width={14} height={14} /> Export CSV
+          <DownloadIcon width={13} height={13} /> Export CSV
         </button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm dark:border-stone-700 dark:bg-stone-900">
-        <table className="min-w-full border-collapse text-sm">
-          <thead className="bg-stone-50 dark:bg-stone-800/80">
+
+      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
+        <table className="min-w-full border-collapse text-xs sm:text-[13px]">
+          <thead className="sticky top-0 bg-[var(--surface-subtle)]">
             <tr>
-              {columns.map((col) => (
-                <th
-                  key={col}
-                  scope="col"
-                  className="whitespace-nowrap border-b border-stone-200 px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-600 dark:border-stone-700 dark:text-stone-300"
-                >
-                  <button
-                    type="button"
-                    onClick={() => toggleSort(col)}
-                    className="inline-flex items-center gap-1 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+              {columns.map((col) => {
+                const isNum = numericCols.has(col);
+                return (
+                  <th
+                    key={col}
+                    scope="col"
+                    className={`whitespace-nowrap border-b border-[var(--border)] px-3.5 py-2.5 font-semibold text-[var(--muted)] ${
+                      isNum ? "text-right" : "text-left"
+                    }`}
                   >
-                    {formatColumnName(col)}
-                    <span className="text-stone-400">{sort?.column === col ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}</span>
-                  </button>
-                </th>
-              ))}
+                    <button
+                      type="button"
+                      onClick={() => toggleSort(col)}
+                      className={`inline-flex items-center gap-1 rounded hover:text-[var(--ink)] ${
+                        isNum ? "flex-row-reverse" : ""
+                      }`}
+                    >
+                      {formatColumnName(col)}
+                      <span className="text-[10px] opacity-70">
+                        {sort?.column === col ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}
+                      </span>
+                    </button>
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
             {visibleRows.map((row, i) => (
               <tr
-                key={i}
-                className="border-b border-stone-100 transition-colors last:border-b-0 even:bg-stone-50/60 hover:bg-amber-50/60 dark:border-stone-800 dark:even:bg-stone-800/40 dark:hover:bg-stone-800"
+                key={`${currentPage}-${i}`}
+                className="border-b border-[var(--border)]/70 transition-colors last:border-b-0 hover:bg-[var(--accent-soft)]/35"
               >
-                {columns.map((col) => (
-                  <td key={col} className="whitespace-nowrap px-4 py-3 text-stone-700 dark:text-stone-200">
-                    {formatValue(row[col], col)}
-                  </td>
-                ))}
+                {columns.map((col) => {
+                  const isNum = numericCols.has(col);
+                  return (
+                    <td
+                      key={col}
+                      className={`whitespace-nowrap px-3.5 py-2.5 text-[var(--ink)] ${
+                        isNum ? "text-right tabular-nums" : "text-left"
+                      }`}
+                    >
+                      {formatValue(row[col], col)}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
+
       {pageCount > 1 && (
-        <div className="flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-          <span>
-            Page {page + 1} of {pageCount}
+        <div className="flex items-center justify-between text-xs text-[var(--muted)]">
+          <span className="tabular-nums">
+            Page {currentPage + 1} of {pageCount}
           </span>
-          <div className="flex gap-2">
+          <div className="flex gap-1.5">
             <button
               type="button"
-              disabled={page === 0}
-              onClick={() => setPage(page - 1)}
-              className="rounded-md border border-stone-200 px-2.5 py-1 font-medium transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
+              disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}
+              className="rounded-md border border-[var(--border)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
             </button>
             <button
               type="button"
-              disabled={page === pageCount - 1}
-              onClick={() => setPage(page + 1)}
-              className="rounded-md border border-stone-200 px-2.5 py-1 font-medium transition hover:bg-stone-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-stone-700 dark:hover:bg-stone-800"
+              disabled={currentPage === pageCount - 1}
+              onClick={() => setPage(currentPage + 1)}
+              className="rounded-md border border-[var(--border)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>

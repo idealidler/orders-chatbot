@@ -1,83 +1,113 @@
-import { MoonIcon, SparklesIcon, SunIcon, TrashIcon } from "./icons";
-import type { Tab } from "../types";
-
-const TABS: { id: Tab; label: string }[] = [
-  { id: "chat", label: "Chat" },
-  { id: "data", label: "Data & Schema" },
-  { id: "methodology", label: "Methodology" },
-];
+import { useEffect, useRef, useState } from "react";
+import { BrandMarkIcon, MoonIcon, SunIcon, TrashIcon } from "./icons";
+import type { DrawerTab } from "../types";
 
 export function Header({
   theme,
   onToggleTheme,
-  activeTab,
-  onSelectTab,
+  activeDrawer,
+  onOpenDrawer,
   hasMessages,
+  loading = false,
   onClear,
 }: {
   theme: "light" | "dark";
   onToggleTheme: () => void;
-  activeTab: Tab;
-  onSelectTab: (tab: Tab) => void;
+  activeDrawer: DrawerTab | null;
+  onOpenDrawer: (tab: DrawerTab) => void;
   hasMessages: boolean;
+  loading?: boolean;
   onClear: () => void;
 }) {
+  const prevLoading = useRef(loading);
+  const [settled, setSettled] = useState(false);
+
+  useEffect(() => {
+    const wasLoading = prevLoading.current;
+    prevLoading.current = loading;
+    if (wasLoading && !loading) {
+      setSettled(true);
+      const timer = window.setTimeout(() => setSettled(false), 540);
+      return () => window.clearTimeout(timer);
+    }
+  }, [loading]);
+
+  const markState = loading ? "loading" : settled ? "settled" : "idle";
+
   return (
-    <header className="border-b border-stone-200 bg-white/90 backdrop-blur dark:border-stone-800 dark:bg-stone-900/90">
-      <div className="flex items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-600 text-white shadow-sm">
-            <SparklesIcon width={16} height={16} />
-          </span>
-          <div className="min-w-0">
-            <h1 className="font-display truncate text-base font-semibold tracking-tight text-stone-950 dark:text-white">Order Intelligence</h1>
-            <p className="truncate text-xs text-stone-500 dark:text-stone-400">Ask questions. Get clear answers.</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {activeTab === "chat" && hasMessages && (
-            <button
-              type="button"
-              onClick={() => window.confirm("Clear this conversation?") && onClear()}
-              className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-rose-600 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-rose-400"
-              aria-label="Clear conversation"
-              title="Clear conversation"
-            >
-              <TrashIcon width={16} height={16} />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={onToggleTheme}
-            className="flex h-9 w-9 items-center justify-center rounded-lg text-stone-500 transition hover:bg-stone-100 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-stone-800 dark:hover:text-white"
-            aria-label="Toggle theme"
-            title="Toggle theme"
-          >
-            {theme === "dark" ? <SunIcon width={16} height={16} /> : <MoonIcon width={16} height={16} />}
-          </button>
-        </div>
+    <header className="sticky top-0 z-20 flex h-13 shrink-0 items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--surface)]/95 px-4 backdrop-blur sm:px-6">
+      <div
+        className="bm-lockup flex min-w-0 cursor-default select-none items-center gap-2.5"
+        data-state={markState}
+        title={loading ? "Running query…" : "Order Intelligence"}
+      >
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-[#0d9488] to-[#4f46e5] text-white shadow-xs">
+          <BrandMarkIcon width={15} height={15} />
+        </span>
+        <span className="truncate text-sm font-semibold tracking-tight text-[var(--ink)]">
+          Order Intelligence
+        </span>
       </div>
-      <nav aria-label="Sections" className="flex gap-1 overflow-x-auto px-4 sm:px-6">
-        {TABS.map((tab) => (
+
+      <nav aria-label="Workspace actions" className="flex shrink-0 items-center gap-1">
+        <HeaderButton
+          active={activeDrawer === "data"}
+          onClick={() => onOpenDrawer("data")}
+        >
+          Schema
+        </HeaderButton>
+        <HeaderButton
+          active={activeDrawer === "methodology"}
+          onClick={() => onOpenDrawer("methodology")}
+        >
+          How it works
+        </HeaderButton>
+        {hasMessages && (
           <button
-            key={tab.id}
             type="button"
-            onClick={() => onSelectTab(tab.id)}
-            aria-current={activeTab === tab.id ? "page" : undefined}
-            className={`relative whitespace-nowrap px-3 py-2.5 text-sm font-medium transition ${
-              activeTab === tab.id
-                ? "text-amber-700 dark:text-amber-400"
-                : "text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-100"
-            }`}
+            onClick={onClear}
+            className="ml-1 inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+            aria-label="Clear thread"
+            title="Clear thread"
           >
-            {tab.label}
-            {activeTab === tab.id && (
-              <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-amber-600 dark:bg-amber-400" />
-            )}
+            <TrashIcon width={14} height={14} />
+            <span className="hidden sm:inline">Clear</span>
           </button>
-        ))}
+        )}
+        <button
+          type="button"
+          onClick={onToggleTheme}
+          className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Light mode" : "Dark mode"}
+        >
+          {theme === "dark" ? <SunIcon width={15} height={15} /> : <MoonIcon width={15} height={15} />}
+        </button>
       </nav>
     </header>
   );
 }
 
+function HeaderButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`h-8 rounded-md px-2.5 text-xs font-medium transition ${
+        active
+          ? "bg-[var(--accent-soft)] text-[var(--accent-ink)]"
+          : "text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}

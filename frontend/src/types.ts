@@ -1,15 +1,29 @@
 import type { QueryResponse } from "./api";
 
-export type Tab = "chat" | "data" | "methodology";
+export type DrawerTab = "data" | "methodology";
 
 export type ChatMessage =
-  | { role: "user"; text: string; timestamp: number }
+  | { id: string; role: "user"; text: string; timestamp: number }
   | {
+      id: string;
       role: "assistant";
       result: Extract<QueryResponse, { status: "ok" }>;
-      view: "summary" | "table" | "chart";
+      view: "chart" | "table";
       question: string;
       timestamp: number;
-      feedback?: "up" | "down";
     }
-  | { role: "assistant-error"; text: string; timestamp: number };
+  | {
+      id: string;
+      role: "assistant-refusal";
+      reason: string;
+      question: string;
+      timestamp: number;
+    }
+  | {
+      id: string;
+      role: "assistant-error";
+      text: string;
+      retryQuestion: string;
+      retryAfterSeconds?: number;
+      timestamp: number;
+    };

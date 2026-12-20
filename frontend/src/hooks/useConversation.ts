@@ -1,75 +1,153 @@
 import { useRef, useState } from "react";
-import { askQuestion, QueryError } from "../api";
+import { askQuestion, QueryError, type HistoryTurn } from "../api";
 import type { ChatMessage } from "../types";
+
+const MAX_HISTORY_TURNS = 4;
+
+let nextMessageId = 0;
+function createMessageId(): string {
+  nextMessageId += 1;
+  return `msg-${Date.now()}-${nextMessageId}`;
+}
 
 export function useConversation() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
-  const [slowRequest, setSlowRequest] = useState(false);
-  const slowRequestTimer = useRef<number | null>(null);
+  const [loadingStage, setLoadingStage] = useState(0);
+  const stageTimers = useRef<number[]>([]);
+  const activeController = useRef<AbortController | null>(null);
+  const lastSubmittedQuestion = useRef<string>("");
 
-  async function submitQuestion(rawQuestion: string) {
+  function clearStageTimers() {
+    for (const timer of stageTimers.current) {
+      window.clearTimeout(timer);
+    }
+    stageTimers.current = [];
+  }
+
+  const contextTurnsCount = Math.min(
+    MAX_HISTORY_TURNS,
+    messages.filter((msg) => msg.role === "assistant" && Boolean(msg.result.sql)).length,
+  );
+
+  async function submitQuestion(rawQuestion: string, options?: { bypassCache?: boolean }) {
     const trimmed = rawQuestion.trim();
     if (!trimmed || loading) return;
 
-    const timestamp = Date.now();
-    setMessages((prev) => [...prev, { role: "user", text: trimmed, timestamp }]);
+    const controller = new AbortController();
+    activeController.current = controller;
+    lastSubmittedQuestion.current = trimmed;
+
+    const history: HistoryTurn[] = messages
+      .filter((msg): msg is Extract<ChatMessage, { role: "assistant" }> => msg.role === "assistant" && Boolean(msg.result.sql))
+      .slice(-MAX_HISTORY_TURNS)
+      .map((msg) => ({ question: msg.question, sql: msg.result.sql }));
+
+    setMessages((prev) => [...prev, { id: createMessageId(), role: "user", text: trimmed, timestamp: Date.now() }]);
     setLoading(true);
-    setSlowRequest(false);
-    slowRequestTimer.current = window.setTimeout(() => setSlowRequest(true), 4000);
+    setLoadingStage(0);
+    clearStageTimers();
+    stageTimers.current = [
+      window.setTimeout(() => setLoadingStage(1), 1800),
+      window.setTimeout(() => setLoadingStage(2), 5000),
+    ];
 
     try {
-      const result = await askQuestion(trimmed);
+      const result = await askQuestion(trimmed, {
+        history,
+        bypassCache: options?.bypassCache,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+
       if (result.status === "cannot_answer") {
-        setMessages((prev) => [...prev, { role: "assistant-error", text: result.reason, timestamp: Date.now() }]);
-      } else {
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", result, view: result.preferred_view, question: trimmed, timestamp: Date.now() },
+          {
+            id: createMessageId(),
+            role: "assistant-refusal",
+            reason: result.reason,
+            question: trimmed,
+            timestamp: Date.now(),
+          },
+        ]);
+      } else {
+        const defaultView: "chart" | "table" =
+          result.visualization === "table" ? "table" : "chart";
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: createMessageId(),
+            role: "assistant",
+            result,
+            view: defaultView,
+            question: trimmed,
+            timestamp: Date.now(),
+          },
         ]);
       }
     } catch (err) {
-      const text = err instanceof QueryError
-        ? err.message
-        : `Unexpected chatbot request failure: ${err instanceof Error ? err.message : String(err)}`;
-      setMessages((prev) => [...prev, { role: "assistant-error", text, timestamp: Date.now() }]);
+      if (controller.signal.aborted || (err instanceof DOMException && err.name === "AbortError")) return;
+      const text =
+        err instanceof QueryError
+          ? err.message
+          : "Unexpected error while running your question. Please try again.";
+      const retryAfterSeconds = err instanceof QueryError ? err.retryAfterSeconds : undefined;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: createMessageId(),
+          role: "assistant-error",
+          text,
+          retryQuestion: trimmed,
+          retryAfterSeconds,
+          timestamp: Date.now(),
+        },
+      ]);
     } finally {
-      if (slowRequestTimer.current !== null) {
-        window.clearTimeout(slowRequestTimer.current);
-        slowRequestTimer.current = null;
+      if (activeController.current === controller) {
+        activeController.current = null;
+        clearStageTimers();
+        setLoadingStage(0);
+        setLoading(false);
       }
-      setSlowRequest(false);
-      setLoading(false);
     }
   }
 
-  function setFeedback(index: number, feedback: "up" | "down") {
-    setMessages((prev) =>
-      prev.map((item, i) => (i === index && item.role === "assistant" ? { ...item, feedback } : item)),
-    );
+  /** Abort the active request and return its question text so the composer can restore it. */
+  function stopRequest(): string {
+    const question = lastSubmittedQuestion.current;
+    activeController.current?.abort();
+    activeController.current = null;
+    clearStageTimers();
+    setLoadingStage(0);
+    setLoading(false);
+    return question;
   }
 
-  function toggleView(index: number) {
+  function setView(id: string, view: "chart" | "table") {
     setMessages((prev) =>
-      prev.map((item, i) => {
-        if (i !== index || item.role !== "assistant") return item;
-        const nextView = item.view === "summary" ? (item.result.visualization === "chart" || item.result.visualization === "donut" ? "chart" : "table") : "summary";
-        return { ...item, view: nextView };
-      }),
+      prev.map((item) => (item.id === id && item.role === "assistant" ? { ...item, view } : item)),
     );
   }
 
   function clearConversation() {
+    activeController.current?.abort();
+    activeController.current = null;
+    clearStageTimers();
+    setLoadingStage(0);
+    setLoading(false);
     setMessages([]);
   }
 
   return {
     messages,
     loading,
-    slowRequest,
+    loadingStage,
+    contextTurnsCount,
     submitQuestion,
-    setFeedback,
-    toggleView,
+    stopRequest,
+    setView,
     clearConversation,
   };
 }

@@ -1,5 +1,3 @@
-
-
 {{ config(materialized='table') }}
 
 with order_items as (
@@ -29,11 +27,12 @@ joined as (
         order_items.category,
         order_items.price,
         order_items.quantity,
-        order_items.price * order_items.quantity as line_item_revenue,
+        cast(order_items.price * order_items.quantity as decimal(12, 2)) as line_item_revenue,
 
         orders.order_id,
         orders.order_date,
         orders.status as order_status,
+        orders.status = 'Completed' as is_completed_order,
 
         customers.customer_id,
         customers.first_name,
