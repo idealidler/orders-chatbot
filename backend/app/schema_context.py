@@ -1,64 +1,63 @@
-"""Extracts obt_orders schema + descriptions from dbt's manifest.json,
-so the LLM prompt reflects the single source of truth (dbt docs)."""
-import json
+"""Extracts mart schemas and descriptions from dbt's manifest.json so the
+LLM prompt stays strictly grounded in dbt documentation (single source of truth)."""
 from functools import lru_cache
-from pathlib import Path
+import json
 
-from .db import DB_PATH
+from .config import ALLOWED_TABLES, settings
+from .db import get_date_coverage
 
-MANIFEST_PATH = (
-    Path(__file__).resolve().parents[2]
-    / "orders_chatbot"
-    / "target"
-    / "manifest.json"
+MODEL_NODE_IDS: tuple[str, ...] = tuple(
+    f"model.orders_chatbot.{table_name}" for table_name in sorted(ALLOWED_TABLES)
 )
 
-MODEL_NODE_ID = "model.orders_chatbot.obt_orders"
-
 
 @lru_cache(maxsize=1)
-def load_obt_schema_context() -> str:
-    """Return a formatted text block describing the obt_orders table and
-    its columns, for inclusion in the LLM system prompt.
+def load_schema_context() -> str:
+    """Format allowlisted mart metadata and live date coverage for the LLM prompt.
 
-    Cached because the manifest is static for the life of the process and
-    re-parsing it on every request would add needless latency and I/O to
-    every single chatbot turn."""
-    with open(MANIFEST_PATH) as f:
-        manifest = json.load(f)
+    Cached for the lifetime of the process since the manifest and database
+    are static per deployment.
+    """
+    with open(settings.manifest_path, encoding="utf-8") as handle:
+        manifest = json.load(handle)
 
-    node = manifest["nodes"][MODEL_NODE_ID]
+    nodes = manifest.get("nodes", {})
+    sections: list[str] = []
 
-    lines = [
-        f"Table: {node['name']}",
-        f"Description: {node['description']}",
-        "",
-        "Columns:",
-    ]
-    for col_name, col_meta in node["columns"].items():
-        lines.append(f"- {col_name}: {col_meta['description']}")
+    for node_id in MODEL_NODE_IDS:
+        node = nodes.get(node_id)
+        if not node:
+            continue
+        lines = [
+            f"Table: {node['name']}",
+            f"Description: {node.get('description', '').strip()}",
+            "Columns:",
+        ]
+        for col_name, col_meta in node.get("columns", {}).items():
+            desc = col_meta.get("description", "").strip()
+            lines.append(f"- {col_name}: {desc}")
+        sections.append("\n".join(lines))
 
-    lines.extend(["", load_date_coverage()])
-    return "\n".join(lines)
+    if not sections:
+        raise RuntimeError(
+            f"No allowlisted dbt models found in {settings.manifest_path}."
+        )
+
+    sections.append(get_date_coverage())
+    return "\n\n".join(sections)
 
 
-@lru_cache(maxsize=1)
-def load_date_coverage() -> str:
-    """Return the current order-date coverage for grounding date answers."""
-    import duckdb
-
+def check_manifest_ready() -> tuple[bool, str | None]:
+    """Quick readiness probe verifying manifest.json contains required models."""
+    if not settings.manifest_path.exists():
+        return False, "dbt manifest.json not found."
     try:
-        con = duckdb.connect(str(DB_PATH), read_only=True)
-        try:
-            row = con.execute(
-                "SELECT MIN(order_date), MAX(order_date) FROM obt_orders"
-            ).fetchone()
-        finally:
-            con.close()
-    except Exception:
-        return "Order-date coverage: unavailable. Do not infer whether a date has data before querying."
-
-    if not row or row[0] is None or row[1] is None:
-        return "Order-date coverage: no dates available. Do not infer whether a date has data before querying."
-
-    return f"Order-date coverage: {row[0]} through {row[1]}."
+        with open(settings.manifest_path, encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        nodes = manifest.get("nodes", {})
+        missing = [nid for nid in MODEL_NODE_IDS if nid not in nodes]
+        if missing:
+            return False, f"Missing dbt model nodes: {missing}"
+        return True, None
+    except Exception as exc:
+        return False, str(exc)

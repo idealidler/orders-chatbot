@@ -3,71 +3,246 @@ version: 2
 models:
   - name: obt_orders
     description: >
-      One row per order line item (order-item grain). Denormalized table
-      combining order item, order, and customer attributes for LLM-driven
-      business KPI queries. Because the grain is order-item, counting
-      distinct orders requires either `count(distinct order_id)` or
-      `sum(case when is_first_item_in_order then 1 else 0 end)` —
-      `count(*)` will overcount orders by the average number of items
-      per order.
+      One row per order line item (order-item grain). Denormalized mart combining
+      order item, order, and customer attributes for product, category, time-series,
+      and order-level analytics. Use `dim_customers` instead when counting total
+      customers or finding customers who have never placed an order (some
+      customers have zero orders and do not appear in `obt_orders`).
+      Counting distinct orders requires `COUNT(DISTINCT order_id)` or
+      `SUM(CASE WHEN is_first_item_in_order THEN 1 ELSE 0 END)` — never `COUNT(*)`.
+      For conditional order counts or rates (e.g. % cancelled/returned/completed),
+      the numerator must also be at order grain:
+      `COUNT(DISTINCT CASE WHEN <cond> THEN order_id END)` or
+      `SUM(CASE WHEN is_first_item_in_order AND <cond> THEN 1 ELSE 0 END)` —
+      never `SUM(CASE WHEN <cond> THEN 1 ELSE 0 END)` (which overcounts by items per order).
+      For revenue, DEFAULT to Completed orders only (`is_completed_order = true`)
+      unless the user explicitly asks for gross revenue, all statuses, or a
+      specific status/breakdown by `order_status`.
+      Average Order Value (AOV) is `SUM(line_item_revenue) / NULLIF(COUNT(DISTINCT order_id), 0)`
+      (also defaulting to `is_completed_order = true` when status is unspecified),
+      never `AVG(line_item_revenue)`.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_order_items')
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "line_item_revenue = price * quantity"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "order_date >= signup_date"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "is_completed_order = (order_status = 'Completed')"
     columns:
       - name: order_item_sk
-        description: Surrogate key uniquely identifying this order line item row (the table's grain).
+        description: Surrogate key uniquely identifying this order line item row (table grain).
         data_tests:
           - unique
           - not_null
       - name: item_id
-        description: Natural/business key for the order line item, as assigned by the source system.
+        description: Natural/business key for the order line item from the source system.
         data_tests:
+          - unique
           - not_null
       - name: product_name
         description: Name of the product sold on this line item.
-      - name: category
-        description: "Product category. Observed values: Electronics, Furniture, Accessories."
-      - name: price
-        description: Unit price of the product at time of sale, in the source currency.
-      - name: quantity
-        description: Number of units of the product purchased on this line item.
-      - name: line_item_revenue
-        description: >
-          Precomputed revenue for this line item, calculated as price * quantity.
-          Use this column directly for revenue KPIs rather than multiplying
-          price and quantity manually.
         data_tests:
           - not_null
+      - name: category
+        description: "Product category. Values: Electronics, Furniture, Accessories."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Electronics', 'Furniture', 'Accessories']
+      - name: price
+        description: Unit price of the product at time of sale, in USD (DECIMAL(10,2)).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: quantity
+        description: Number of units purchased on this line item (integer).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: line_item_revenue
+        description: >
+          Precomputed line-item value (`price * quantity`, DECIMAL(12,2)).
+          For "revenue" questions without a status specified, ALWAYS filter
+          `is_completed_order = true` (net/completed revenue). Only include
+          other statuses when the user asks for gross revenue, a specific
+          status (e.g. Cancelled/Returned/Processing), or a status breakdown.
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
       - name: order_id
         description: >
           Natural/business key of the parent order. Multiple line items share
-          the same order_id. Do not use count(*) on this column to count
-          orders — use count(distinct order_id) or sum the
-          is_first_item_in_order flag instead.
+          the same order_id. Always use `COUNT(DISTINCT order_id)` or sum
+          `is_first_item_in_order` to count orders.
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_orders')
+                field: order_id
       - name: order_date
         description: >
-          Date the order was placed. Use this column for order and revenue
-          time analysis. For a requested year, filter from January 1 of that
-          year (inclusive) to January 1 of the following year (exclusive).
-          This is the order date, not the customer's signup date.
+          Date the order was placed. Primary date column for order, revenue,
+          and trend analysis. For a requested year YYYY, filter
+          `order_date >= DATE 'YYYY-01-01' AND order_date < DATE 'YYYY+1-01-01'`.
+        data_tests:
+          - not_null
       - name: order_status
-        description: "Current status of the order. Observed values: Processing, Completed, Cancelled, Returned."
+        description: "Current order status. Values: Processing, Completed, Cancelled, Returned."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Processing', 'Completed', 'Cancelled', 'Returned']
+      - name: is_completed_order
+        description: Boolean convenience flag that is true iff `order_status = 'Completed'`.
+        data_tests:
+          - not_null
       - name: customer_id
         description: Natural/business key of the customer who placed the order.
         data_tests:
           - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_customers')
+                field: customer_id
       - name: first_name
         description: First name of the customer who placed the order.
+        data_tests:
+          - not_null
       - name: segment
-        description: "Customer segment. Observed values: Enterprise, Mid-Market, SMB."
+        description: "Customer business segment. Values: Enterprise, Mid-Market, SMB."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Enterprise', 'Mid-Market', 'SMB']
       - name: region
-        description: "Customer's geographic region. Observed values: North America, Europe, Asia, LATAM."
+        description: "Customer geographic region. Values: North America, Europe, Asia, LATAM."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North America', 'Europe', 'Asia', 'LATAM']
       - name: signup_date
-        description: Date the customer signed up.
+        description: Date the customer signed up (not the order date).
+        data_tests:
+          - not_null
       - name: is_first_item_in_order
         description: >
-          True for exactly one line item per order_id, false for all other
-          line items belonging to that order. Use
-          sum(case when is_first_item_in_order then 1 else 0 end) to safely
-          count distinct orders without deduplicating manually.
+          True for exactly one line item per order_id, false for all others.
+          Use `SUM(CASE WHEN is_first_item_in_order THEN 1 ELSE 0 END)` to count
+          distinct orders safely at line-item grain.
+        data_tests:
+          - not_null
+
+  - name: dim_customers
+    description: >
+      One row per registered customer (customer grain), including customers who
+      have never placed an order. Use this table for total customer counts,
+      signup/cohort trends by `signup_date`, segment/region customer distributions,
+      identifying inactive/zero-order customers (`has_placed_order = false`), and
+      customer lifetime metrics (`total_orders`, `completed_revenue`, `gross_revenue`).
+      WARNING: `total_orders`, `gross_revenue`, and `completed_revenue` are
+      ALL-TIME lifetime totals across all dates. NEVER filter this table by
+      `first_order_date`, `last_order_date`, or `signup_date` to answer a
+      revenue or order question for a specific year, month, or date range —
+      always query `obt_orders` with `order_date` instead.
+    data_tests:
+      - dbt_utils.equal_rowcount:
+          arguments:
+            compare_model: ref('stg_customers')
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "completed_orders + cancelled_orders + returned_orders + processing_orders = total_orders"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "has_placed_order = (total_orders > 0)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "completed_revenue <= gross_revenue"
+    columns:
+      - name: customer_sk
+        description: Surrogate key uniquely identifying each customer (table grain).
+        data_tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: Natural/business key for the customer.
+        data_tests:
+          - unique
+          - not_null
+      - name: first_name
+        description: Customer's first name.
+        data_tests:
+          - not_null
+      - name: segment
+        description: "Customer business segment. Values: Enterprise, Mid-Market, SMB."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Enterprise', 'Mid-Market', 'SMB']
+      - name: region
+        description: "Customer geographic region. Values: North America, Europe, Asia, LATAM."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North America', 'Europe', 'Asia', 'LATAM']
+      - name: signup_date
+        description: Date the customer signed up.
+        data_tests:
+          - not_null
+      - name: total_orders
+        description: Total number of orders placed by this customer across all statuses (0 if none).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
+      - name: completed_orders
+        description: Count of Completed orders placed by this customer.
+        data_tests:
+          - not_null
+      - name: cancelled_orders
+        description: Count of Cancelled orders placed by this customer.
+        data_tests:
+          - not_null
+      - name: returned_orders
+        description: Count of Returned orders placed by this customer.
+        data_tests:
+          - not_null
+      - name: processing_orders
+        description: Count of Processing orders placed by this customer.
+        data_tests:
+          - not_null
+      - name: has_placed_order
+        description: True if the customer has placed at least one order, false otherwise.
+        data_tests:
+          - not_null
+      - name: first_order_date
+        description: Date of the customer's first order (null if no orders).
+      - name: last_order_date
+        description: Date of the customer's most recent order (null if no orders).
+      - name: gross_revenue
+        description: Total lifetime revenue across all order statuses for this customer (DECIMAL(14,2), 0 if none).
+        data_tests:
+          - not_null
+      - name: completed_revenue
+        description: Total lifetime revenue from Completed orders only for this customer (DECIMAL(14,2), 0 if none).
         data_tests:
           - not_null

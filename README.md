@@ -1,54 +1,79 @@
 # Orders Chatbot — Text-to-SQL Analytics Engine
 
-A portfolio project building a Text-to-SQL chatbot for e-commerce analytics.
+A full-stack Text-to-SQL analytics chatbot for e-commerce data built on **dbt + DuckDB + FastAPI + React**.
 
-## Goal
+## Architecture
 
-Transform raw e-commerce CSV data into a denormalized One-Big-Table (OBT),
-optimized for an LLM to query for business KPIs, using a dbt + DuckDB pipeline.
+```text
+Raw CSV Seeds (typed)
+  └── dbt staging views (stg_customers, stg_orders, stg_order_items)
+        └── dbt mart tables
+              ├── obt_orders      (order-item grain: products, orders, revenue, AOV)
+              └── dim_customers   (customer grain: all customers incl. zero-order)
+                    └── dbt manifest.json (single source of truth for LLM grounding)
 
-## Stack
-
-- **dbt-duckdb** — transformation layer, running locally against DuckDB
-- **DuckDB** — local analytical database
-- **FastAPI** — backend API: LLM text-to-SQL, SQL safety validation, read-only query execution
-- **OpenAI API** — natural language to SQL generation
-- **React + Vite + TypeScript + Tailwind** — chat frontend
+User question (+ last 4 follow-up turns)
+  → FastAPI (/query, rate-limited, LRU/TTL cached)
+  → OpenAI gpt-6-luna (medium reasoning, metric- & grain-aware prompt)
+  → sqlglot AST allowlist (single read-only SELECT/CTE/set op, allowed marts only)
+  → Sandboxed DuckDB execution (read_only=True, enable_external_access=False, timeout)
+  → Bounded 1-retry SQL repair on DuckDB error
+  → Grounded natural-language answer + deterministic status disclosure & viz guard
+  → Structured JSON logs + SQLite query telemetry
+  → React + Vite + TypeScript UI (KPI / Bar / Donut / Sortable Table + CSV export)
+```
 
 ## Project structure
 
 ```text
-orders-chatbot/
-├── orders_chatbot/        # dbt project
-│   ├── models/
-│   │   ├── staging/       # 1:1 staging models over raw seeds
-│   │   └── marts/         # obt_orders: denormalized OBT for LLM queries
-│   ├── seeds/              # raw CSV source data
-│   └── dbt_project.yml
-├── backend/               # FastAPI app: LLM SQL generation + safe execution
-├── frontend/              # React + Vite + TypeScript + Tailwind chat UI
-└── README.md
+Orders-chatbot/
+├── .github/workflows/ci.yml  # CI: dbt test, backend tests, eval dry-run, frontend build
+├── orders_chatbot/           # dbt project (seeds, staging, marts, 89 data tests)
+├── backend/
+│   ├── app/
+│   │   ├── config.py          # Centralized env settings & allowlists
+│   │   ├── guards.py          # Sliding-window rate limiter & LRU/TTL cache
+│   │   ├── sql_guard.py       # sqlglot AST allowlist validator
+│   │   ├── db.py              # Sandboxed read-only DuckDB runner
+│   │   ├── schema_context.py  # dbt manifest loader + live date coverage
+│   │   ├── llm.py             # SQL generation, repair, answer synthesis
+│   │   ├── telemetry.py       # Structured logs + SQLite query store
+│   │   └── main.py            # FastAPI routes (/health, /query)
+│   ├── evals/                 # Golden accuracy eval suite (24 cases)
+│   ├── tests/                 # Unit & API tests (unittest)
+│   └── requirements.txt       # Minimal direct dependencies
+├── frontend/                 # React + Vite + TypeScript + Tailwind chat UI
+└── render.yaml               # Render deployment spec (includes dbt test gate)
 ```
 
-## Setup
+## Local setup
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r backend/requirements.txt
+
 cd orders_chatbot
 dbt deps
-dbt seed
+dbt seed --full-refresh
 dbt run
+dbt test
+dbt docs generate
 ```
 
-Copy `.env.example` to `.env` at the repo root and add your `OPENAI_API_KEY`.
+Copy `.env.example` to `.env` at the repo root and set `OPENAI_API_KEY`.
 
 Run the backend:
 
 ```bash
 cd backend
 uvicorn app.main:app --reload --port 8000
+```
+
+Run backend tests:
+
+```bash
+.venv/bin/python -m unittest discover -s backend/tests -v
 ```
 
 Run the frontend:
@@ -61,22 +86,5 @@ npm run dev
 
 ## Deploying
 
-Deploy `frontend` as a Vercel project and set this build-time environment variable:
-
-```text
-VITE_API_BASE=https://<your-render-service>.onrender.com
-```
-
-In Render, set `OPENAI_API_KEY` and set `CORS_ORIGINS` to the exact Vercel URL,
-for example `https://<your-project>.vercel.app` (include additional comma-separated
-origins if you use a custom domain). Redeploy both services after changing these
-variables. Verify the backend at `https://<your-render-service>.onrender.com/health`.
-
-## Status
-
-- [x] Environment setup (dbt-duckdb + DuckDB)
-- [x] Staging models: `stg_customers`, `stg_orders`, `stg_order_items`
-- [x] Staging schema tests (unique, not_null, relationships)
-- [x] Intermediate / mart layer (OBT): `obt_orders`, tested and documented
-- [x] FastAPI backend: LLM text-to-SQL with SQL safety allowlist, read-only DuckDB execution
-- [x] React + Vite + TypeScript + Tailwind chat frontend
+- **Frontend (Vercel):** set build-time env var `VITE_API_BASE=https://<your-render-service>.onrender.com`.
+- **Backend (Render):** uses `render.yaml` (`dbt seed`, `run`, `test`, `docs generate`). Set `OPENAI_API_KEY` and `CORS_ORIGINS`. Verify readiness at `GET /health`.

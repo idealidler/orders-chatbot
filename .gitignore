@@ -20,3 +20,12 @@ logs/
 # Secrets
 .env
 
+# Telemetry SQLite database
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Eval run outputs
+backend/evals/last_report.json
+

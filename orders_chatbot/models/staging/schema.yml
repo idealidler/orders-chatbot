@@ -9,7 +9,27 @@ models:
           - not_null
       - name: customer_id
         data_tests:
+          - unique
           - not_null
+      - name: first_name
+        data_tests:
+          - not_null
+      - name: segment
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Enterprise', 'Mid-Market', 'SMB']
+      - name: region
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['North America', 'Europe', 'Asia', 'LATAM']
+      - name: signup_date
+        data_tests:
+          - not_null
+
   - name: stg_orders
     columns:
       - name: order_sk
@@ -18,13 +38,25 @@ models:
           - not_null
       - name: order_id
         data_tests:
+          - unique
           - not_null
       - name: customer_id
         data_tests:
+          - not_null
           - relationships:
               arguments:
                 to: ref('stg_customers')
                 field: customer_id
+      - name: order_date
+        data_tests:
+          - not_null
+      - name: status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Processing', 'Completed', 'Cancelled', 'Returned']
+
   - name: stg_order_items
     columns:
       - name: order_item_sk
@@ -33,11 +65,33 @@ models:
           - not_null
       - name: item_id
         data_tests:
+          - unique
           - not_null
       - name: order_id
         data_tests:
+          - not_null
           - relationships:
               arguments:
                 to: ref('stg_orders')
                 field: order_id
-      
+      - name: product_name
+        data_tests:
+          - not_null
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Electronics', 'Furniture', 'Accessories']
+      - name: price
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: quantity
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"

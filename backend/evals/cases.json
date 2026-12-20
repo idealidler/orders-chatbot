@@ -1,0 +1,234 @@
+[
+  {
+    "id": "kpi_total_orders",
+    "category": "core_kpis",
+    "question": "How many total orders do we have?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT COUNT(DISTINCT order_id) AS total_orders FROM obt_orders",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "kpi_default_revenue",
+    "category": "core_kpis",
+    "question": "What is our total revenue?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS completed_revenue FROM obt_orders WHERE is_completed_order = true",
+    "expected_viz": ["kpi"],
+    "require_completed_filter": true,
+    "require_completed_mention": true
+  },
+  {
+    "id": "kpi_gross_revenue",
+    "category": "core_kpis",
+    "question": "What is our gross revenue across all order statuses?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS gross_revenue FROM obt_orders",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "kpi_aov_default",
+    "category": "core_kpis",
+    "question": "What is our average order value?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) / NULLIF(COUNT(DISTINCT order_id), 0) AS avg_order_value FROM obt_orders WHERE is_completed_order = true",
+    "expected_viz": ["kpi"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "kpi_processing_orders",
+    "category": "core_kpis",
+    "question": "How many orders are currently in Processing status?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT COUNT(DISTINCT order_id) AS processing_orders FROM obt_orders WHERE order_status = 'Processing'",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "kpi_cancel_return_rate",
+    "category": "core_kpis",
+    "question": "What percentage of orders are cancelled or returned?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT COUNT(DISTINCT CASE WHEN order_status IN ('Cancelled', 'Returned') THEN order_id END) * 100.0 / NULLIF(COUNT(DISTINCT order_id), 0) AS cancel_return_pct FROM obt_orders",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "kpi_returned_revenue",
+    "category": "core_kpis",
+    "question": "How much revenue came from returned orders?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS returned_revenue FROM obt_orders WHERE order_status = 'Returned'",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "cust_total_registered",
+    "category": "customers",
+    "question": "How many total registered customers do we have?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT COUNT(*) AS total_customers FROM dim_customers",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "cust_zero_orders",
+    "category": "customers",
+    "question": "How many customers have never placed an order?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT COUNT(*) AS inactive_customers FROM dim_customers WHERE NOT has_placed_order",
+    "expected_viz": ["kpi"]
+  },
+  {
+    "id": "cust_zero_order_list",
+    "category": "customers",
+    "question": "List the customers who have never placed an order.",
+    "expected_status": "ok",
+    "comparison": "row_count",
+    "reference_sql": "SELECT customer_id, first_name, segment, region, signup_date FROM dim_customers WHERE NOT has_placed_order ORDER BY customer_id",
+    "expected_viz": ["table"]
+  },
+  {
+    "id": "cust_by_segment",
+    "category": "customers",
+    "question": "How many total customers are in each segment?",
+    "expected_status": "ok",
+    "comparison": "label_metric",
+    "reference_sql": "SELECT segment, COUNT(*) AS customer_count FROM dim_customers GROUP BY 1 ORDER BY 2 DESC",
+    "expected_viz": ["chart", "donut"]
+  },
+  {
+    "id": "date_revenue_2025",
+    "category": "time_series",
+    "question": "What was our revenue in 2025?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS revenue_2025 FROM obt_orders WHERE is_completed_order = true AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'",
+    "expected_viz": ["kpi"],
+    "require_completed_filter": true,
+    "require_completed_mention": true
+  },
+  {
+    "id": "date_revenue_2026",
+    "category": "time_series",
+    "question": "What is our total revenue for 2026?",
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS revenue_2026 FROM obt_orders WHERE is_completed_order = true AND order_date >= DATE '2026-01-01' AND order_date < DATE '2027-01-01'",
+    "expected_viz": ["kpi"],
+    "require_completed_filter": true,
+    "require_completed_mention": true
+  },
+  {
+    "id": "date_yoy_revenue",
+    "category": "time_series",
+    "question": "Show a chart of revenue by year.",
+    "expected_status": "ok",
+    "comparison": "label_metric",
+    "reference_sql": "SELECT EXTRACT(YEAR FROM order_date)::INTEGER AS order_year, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 1",
+    "expected_viz": ["chart"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "date_empty_year_2020",
+    "category": "time_series",
+    "question": "How many orders were placed in 2020?",
+    "expected_status": "ok",
+    "comparison": "zero_or_empty",
+    "reference_sql": "SELECT COUNT(DISTINCT order_id) AS order_count FROM obt_orders WHERE order_date >= DATE '2020-01-01' AND order_date < DATE '2021-01-01'",
+    "expected_viz": ["kpi", "table"]
+  },
+  {
+    "id": "viz_revenue_by_category",
+    "category": "breakdowns",
+    "question": "Show revenue by product category.",
+    "expected_status": "ok",
+    "comparison": "label_metric",
+    "reference_sql": "SELECT category, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 2 DESC",
+    "expected_viz": ["chart", "donut"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "viz_donut_segment_share",
+    "category": "breakdowns",
+    "question": "Show a donut chart of revenue share by customer segment.",
+    "expected_status": "ok",
+    "comparison": "label_metric",
+    "reference_sql": "SELECT segment, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 2 DESC",
+    "expected_viz": ["donut"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "viz_top_region",
+    "category": "breakdowns",
+    "question": "Which region generates the most revenue?",
+    "expected_status": "ok",
+    "comparison": "top_label",
+    "reference_sql": "SELECT region, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 2 DESC LIMIT 1",
+    "expected_viz": ["kpi", "chart"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "viz_top_category_aov",
+    "category": "breakdowns",
+    "question": "Which category has the highest average order value?",
+    "expected_status": "ok",
+    "comparison": "top_label",
+    "reference_sql": "SELECT category, SUM(line_item_revenue) / NULLIF(COUNT(DISTINCT order_id), 0) AS aov FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 2 DESC LIMIT 1",
+    "expected_viz": ["kpi", "chart"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "refuse_profit_margin",
+    "category": "refusals",
+    "question": "What is our profit margin by category?",
+    "expected_status": "cannot_answer"
+  },
+  {
+    "id": "refuse_supplier",
+    "category": "refusals",
+    "question": "Which supplier shipped the most Laptop Pro units?",
+    "expected_status": "cannot_answer"
+  },
+  {
+    "id": "refuse_discount_rate",
+    "category": "refusals",
+    "question": "What was the average discount applied in 2025?",
+    "expected_status": "cannot_answer"
+  },
+  {
+    "id": "followup_filter_2025",
+    "category": "followups",
+    "question": "Now just for 2025.",
+    "history": [
+      {
+        "question": "Show revenue by product category.",
+        "sql": "SELECT category, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true GROUP BY 1 ORDER BY 2 DESC"
+      }
+    ],
+    "expected_status": "ok",
+    "comparison": "label_metric",
+    "reference_sql": "SELECT category, SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01' GROUP BY 1 ORDER BY 2 DESC",
+    "expected_viz": ["chart", "donut"],
+    "require_completed_filter": true
+  },
+  {
+    "id": "followup_switch_to_gross",
+    "category": "followups",
+    "question": "What about gross revenue instead (all statuses)?",
+    "history": [
+      {
+        "question": "What was our revenue in 2025?",
+        "sql": "SELECT SUM(line_item_revenue) AS revenue FROM obt_orders WHERE is_completed_order = true AND order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'"
+      }
+    ],
+    "expected_status": "ok",
+    "comparison": "scalar",
+    "reference_sql": "SELECT SUM(line_item_revenue) AS gross_revenue FROM obt_orders WHERE order_date >= DATE '2025-01-01' AND order_date < DATE '2026-01-01'",
+    "expected_viz": ["kpi"]
+  }
+]
