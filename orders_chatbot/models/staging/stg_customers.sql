@@ -15,7 +15,7 @@ with source as (
 renamed as (
 
     select
-        {{ dbt_utils.generate_surrogate_key(['customer_id']) }} as customer_sk,
+        {{ generate_int_sk(['customer_id']) }} as customer_sk,
         customer_id,
         customer_name,
         segment,

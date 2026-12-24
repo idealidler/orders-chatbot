@@ -36,12 +36,12 @@ Table selection rules:
 
 Business metric rules:
 - Order count on `obt_orders`: NEVER use `COUNT(*)`. Always use
-  `COUNT(DISTINCT order_id)` (or `SUM(CASE WHEN is_first_item_in_order THEN 1 ELSE 0 END)`).
+  `COUNT(DISTINCT order_id)` (or `SUM(CASE WHEN order_line_number = 1 THEN 1 ELSE 0 END)`).
 - Conditional order counts & rates on `obt_orders` (e.g. "% of orders cancelled
   or returned", "share of completed orders"): BOTH numerator and denominator
   MUST be at order grain. ALWAYS write
   `COUNT(DISTINCT CASE WHEN <condition> THEN order_id END)` (or
-  `SUM(CASE WHEN is_first_item_in_order AND <condition> THEN 1 ELSE 0 END)`).
+  `SUM(CASE WHEN order_line_number = 1 AND <condition> THEN 1 ELSE 0 END)`).
   NEVER write `SUM(CASE WHEN <condition> THEN 1 ELSE 0 END)` for order counts —
   that counts line items and overcounts by ~3x!
 - DEFAULT REVENUE RULE (CRITICAL): When the user asks about "revenue" (or

@@ -1,9 +1,9 @@
--- Ensure exactly one row per order_id is flagged with is_first_item_in_order = true
+-- Ensure exactly one row per order_id has order_line_number = 1
 -- and the total matches the distinct order count in stg_orders.
 with per_order as (
     select
         order_id,
-        sum(case when is_first_item_in_order then 1 else 0 end) as flag_count
+        sum(case when order_line_number = 1 then 1 else 0 end) as flag_count
     from {{ ref('obt_orders') }}
     group by order_id
 ),

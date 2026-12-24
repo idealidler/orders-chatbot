@@ -100,6 +100,13 @@ models:
       - name: is_completed_order
         data_tests:
           - not_null
+      - name: order_total_amount
+        description: Total order value computed as SUM(price * quantity) across all line items (DECIMAL(12,2)).
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 0"
 
   - name: fct_order_items
     description: >
@@ -111,10 +118,20 @@ models:
         data_tests:
           - unique
           - not_null
-      - name: item_id
+      - name: order_line_number
+        description: 1-based line item sequence number within each order_id (composite key with order_id).
         data_tests:
-          - unique
           - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: ">= 1"
+      - name: order_status
+        description: "Current order status copied from fct_orders. Values: Processing, Completed, Cancelled, Returned."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Processing', 'Completed', 'Cancelled', 'Returned']
       - name: order_id
         data_tests:
           - not_null

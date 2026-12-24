@@ -15,7 +15,7 @@ with source as (
 renamed as (
 
     select
-        {{ dbt_utils.generate_surrogate_key(['item_id']) }} as order_item_sk,
+        {{ generate_int_sk(['item_id']) }} as order_item_sk,
         item_id,
         order_id,
         product_id,

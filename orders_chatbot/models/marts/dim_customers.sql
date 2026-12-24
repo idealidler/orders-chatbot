@@ -12,16 +12,6 @@ orders as (
 
 ),
 
-order_revenue as (
-
-    select
-        order_id,
-        cast(sum(line_item_revenue) as decimal(12, 2)) as order_revenue
-    from {{ ref('fct_order_items') }}
-    group by order_id
-
-),
-
 customer_orders as (
 
     select
@@ -33,15 +23,14 @@ customer_orders as (
         count(*) filter (where orders.order_status = 'Processing') as processing_orders,
         min(orders.order_date) as first_order_date,
         max(orders.order_date) as last_order_date,
-        cast(coalesce(sum(order_revenue.order_revenue), 0) as decimal(14, 2)) as gross_revenue,
+        cast(coalesce(sum(orders.order_total_amount), 0) as decimal(14, 2)) as gross_revenue,
         cast(
             coalesce(
-                sum(order_revenue.order_revenue) filter (where orders.order_status = 'Completed'),
+                sum(orders.order_total_amount) filter (where orders.order_status = 'Completed'),
                 0
             ) as decimal(14, 2)
         ) as completed_revenue
     from orders
-    left join order_revenue on orders.order_id = order_revenue.order_id
     group by orders.customer_id
 
 ),

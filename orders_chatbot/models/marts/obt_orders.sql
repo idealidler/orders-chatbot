@@ -26,7 +26,7 @@ customers as (
 
 select
     order_items.order_item_sk,
-    order_items.item_id,
+    order_items.order_line_number,
     products.product_name,
     products.category,
     order_items.unit_price as price,
@@ -42,9 +42,7 @@ select
     customers.customer_name,
     customers.segment,
     customers.region,
-    customers.signup_date,
-
-    order_items.is_first_item_in_order
+    customers.signup_date
 
 from order_items
 left join orders on order_items.order_id = orders.order_id

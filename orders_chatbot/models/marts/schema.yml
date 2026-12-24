@@ -9,11 +9,11 @@ models:
       customers or finding customers who have never placed an order (some
       customers have zero orders and do not appear in `obt_orders`).
       Counting distinct orders requires `COUNT(DISTINCT order_id)` or
-      `SUM(CASE WHEN is_first_item_in_order THEN 1 ELSE 0 END)` — never `COUNT(*)`.
+      `SUM(CASE WHEN order_line_number = 1 THEN 1 ELSE 0 END)` — never `COUNT(*)`.
       For conditional order counts or rates (e.g. % cancelled/returned/completed),
       the numerator must also be at order grain:
       `COUNT(DISTINCT CASE WHEN <cond> THEN order_id END)` or
-      `SUM(CASE WHEN is_first_item_in_order AND <cond> THEN 1 ELSE 0 END)` —
+      `SUM(CASE WHEN order_line_number = 1 AND <cond> THEN 1 ELSE 0 END)` —
       never `SUM(CASE WHEN <cond> THEN 1 ELSE 0 END)` (which overcounts by items per order).
       For revenue, DEFAULT to Completed orders only (`is_completed_order = true`)
       unless the user explicitly asks for gross revenue, all statuses, or a
@@ -40,10 +40,9 @@ models:
         data_tests:
           - unique
           - not_null
-      - name: item_id
-        description: Natural/business key for the order line item from the source system.
+      - name: order_line_number
+        description: 1-based line item sequence number within each order_id.
         data_tests:
-          - unique
           - not_null
       - name: product_name
         description: Name of the product sold on this line item.
@@ -86,7 +85,7 @@ models:
         description: >
           Natural/business key of the parent order. Multiple line items share
           the same order_id. Always use `COUNT(DISTINCT order_id)` or sum
-          `is_first_item_in_order` to count orders.
+          `order_line_number = 1` to count orders.
         data_tests:
           - not_null
           - relationships:
@@ -139,13 +138,6 @@ models:
                 values: ['North America', 'Europe', 'Asia', 'LATAM']
       - name: signup_date
         description: Date the customer signed up (not the order date).
-        data_tests:
-          - not_null
-      - name: is_first_item_in_order
-        description: >
-          True for exactly one line item per order_id, false for all others.
-          Use `SUM(CASE WHEN is_first_item_in_order THEN 1 ELSE 0 END)` to count
-          distinct orders safely at line-item grain.
         data_tests:
           - not_null
 
