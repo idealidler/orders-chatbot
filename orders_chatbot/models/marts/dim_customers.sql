@@ -51,7 +51,7 @@ final as (
     select
         customers.customer_sk,
         customers.customer_id,
-        customers.first_name,
+        customers.customer_name,
         customers.segment,
         customers.region,
         customers.signup_date,

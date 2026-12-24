@@ -15,6 +15,12 @@ FIRST_NAMES = [
     "Omar", "Hannah", "Lucas", "Nina", "Mateo", "Zoe", "Aarav", "Grace",
     "Daniel", "Elena", "Caleb", "Iris",
 ]
+LAST_NAMES = [
+    "Bennett", "Patel", "Brooks", "Garcia", "Kim", "Nair", "Foster", "Rivera",
+    "Hayes", "Shah", "Carter", "Morales", "Chen", "Turner", "Kulkarni", "Reed",
+    "Parker", "Santos", "Cooper", "Lin", "Mitchell", "Desai", "Collins", "Ward",
+    "Murphy", "Ortiz", "Mehta", "Sullivan", "Flores", "Price",
+]
 SEGMENTS = ["Enterprise", "Mid-Market", "SMB"]
 SEGMENT_WEIGHTS = [0.2, 0.35, 0.45]
 REGIONS = ["North America", "Europe", "Asia", "LATAM"]
@@ -94,7 +100,7 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                     customer_ids.append(cid)
                     new_customers.append((
                         cid,
-                        rng.choice(FIRST_NAMES),
+                        f"{rng.choice(FIRST_NAMES)} {rng.choice(LAST_NAMES)}",
                         rng.choices(SEGMENTS, weights=SEGMENT_WEIGHTS, k=1)[0],
                         rng.choices(REGIONS, weights=REGION_WEIGHTS, k=1)[0],
                         run_date,
@@ -169,7 +175,7 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                     with cur.copy(
                         """
                         copy raw.customers (
-                            customer_id, first_name, segment, region, signup_date,
+                            customer_id, customer_name, segment, region, signup_date,
                             source_updated_at, _source_system, _batch_id
                         ) from stdin
                         """

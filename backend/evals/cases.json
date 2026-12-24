@@ -89,7 +89,7 @@
     "question": "List the customers who have never placed an order.",
     "expected_status": "ok",
     "comparison": "row_count",
-    "reference_sql": "SELECT customer_id, first_name, segment, region, signup_date FROM dim_customers WHERE NOT has_placed_order ORDER BY customer_id",
+    "reference_sql": "SELECT customer_id, customer_name, segment, region, signup_date FROM dim_customers WHERE NOT has_placed_order ORDER BY customer_id",
     "expected_viz": ["table"]
   },
   {

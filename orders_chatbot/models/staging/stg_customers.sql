@@ -2,7 +2,7 @@ with source as (
 
     select distinct on (customer_id)
         customer_id,
-        first_name,
+        customer_name,
         segment,
         region,
         signup_date,
@@ -17,7 +17,7 @@ renamed as (
     select
         {{ dbt_utils.generate_surrogate_key(['customer_id']) }} as customer_sk,
         customer_id,
-        first_name,
+        customer_name,
         segment,
         region,
         cast(signup_date as date) as signup_date

@@ -44,7 +44,7 @@ def run_backfill(force: bool = False) -> None:
                 with cur.copy(
                     """
                     copy raw.customers (
-                        customer_id, first_name, segment, region, signup_date,
+                        customer_id, customer_name, segment, region, signup_date,
                         source_updated_at, _source_system, _batch_id
                     ) from stdin
                     """
@@ -52,7 +52,7 @@ def run_backfill(force: bool = False) -> None:
                     for r in customers:
                         copy.write_row((
                             r["customer_id"],
-                            r["first_name"],
+                            r["customer_name"],
                             r["segment"],
                             r["region"],
                             date.fromisoformat(r["signup_date"]),

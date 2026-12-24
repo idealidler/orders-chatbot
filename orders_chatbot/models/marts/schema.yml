@@ -119,8 +119,8 @@ models:
               arguments:
                 to: ref('stg_customers')
                 field: customer_id
-      - name: first_name
-        description: First name of the customer who placed the order.
+      - name: customer_name
+        description: Name of the customer who placed the order.
         data_tests:
           - not_null
       - name: segment
@@ -185,8 +185,8 @@ models:
         data_tests:
           - unique
           - not_null
-      - name: first_name
-        description: Customer's first name.
+      - name: customer_name
+        description: Customer's name.
         data_tests:
           - not_null
       - name: segment
