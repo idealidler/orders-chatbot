@@ -1,19 +1,18 @@
 """FastAPI backend: natural-language question (+ compact conversation history) ->
 rate limit & cache check -> grounded LLM SQL -> AST-allowlisted validation ->
-sandboxed read-only DuckDB execution (with one bounded repair retry) ->
+sandboxed read-only PostgreSQL execution (with one bounded repair retry) ->
 verified natural-language answer -> structured telemetry."""
 import logging
 import time
 from uuid import uuid4
 
-import duckdb
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .config import settings
-from .db import check_db_ready, run_query
+from .db import DBError, check_db_ready, run_query
 from .guards import QueryCache, SlidingWindowRateLimiter
 from .llm import (
     MAX_HISTORY_TURNS,
@@ -231,10 +230,10 @@ def query(request: QuestionRequest, http_request: Request):
                 status_code=500,
                 detail="Something went wrong generating a safe query. Please try rephrasing your question.",
             )
-        except duckdb.Error as exc:
+        except DBError as exc:
             last_db_error = exc
             logger.warning(
-                "DuckDB error on attempt %d for SQL %r: %s",
+                "PostgreSQL error on attempt %d for SQL %r: %s",
                 attempt + 1,
                 safe_sql,
                 exc,
@@ -291,7 +290,7 @@ def query(request: QuestionRequest, http_request: Request):
             sql=safe_sql,
             repaired=repaired,
             latency_ms=elapsed_ms,
-            error_type="duckdb_error",
+            error_type="db_error",
         )
         logger.error("Query execution failed after retries: %s", last_db_error)
         raise HTTPException(

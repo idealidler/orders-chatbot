@@ -103,7 +103,7 @@ export function AssistantBubble({
       {showSql && result.sql && (
         <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[#0f1419] text-[#e6edf3]">
           <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-            <span className="text-[11px] font-medium text-[#94a0b0]">Executed DuckDB SQL</span>
+            <span className="text-[11px] font-medium text-[#94a0b0]">Executed PostgreSQL SQL</span>
             <button
               type="button"
               onClick={copySql}

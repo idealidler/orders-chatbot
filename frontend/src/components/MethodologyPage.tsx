@@ -12,7 +12,7 @@ function Step({ number, title, children }: { number: string; title: string; chil
   );
 }
 
-const STACK = ["dbt-duckdb", "DuckDB", "FastAPI", "OpenAI (gpt-6-luna)", "sqlglot", "React + Vite + TypeScript", "Tailwind CSS"];
+const STACK = ["dbt-postgres", "Supabase Postgres", "FastAPI", "OpenAI (gpt-6-luna)", "sqlglot", "React + Vite + TypeScript", "Tailwind CSS"];
 
 export function MethodologyPage() {
   return (
@@ -23,12 +23,12 @@ export function MethodologyPage() {
         </h2>
         <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
           Rather than guessing figures, every question goes through a tested dbt warehouse, an AST SQL allowlist, and a
-          sandboxed read-only DuckDB engine before anything is summarized.
+          sandboxed read-only PostgreSQL connection before anything is summarized.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-xs font-semibold text-[var(--muted)]">1. Data layer (dbt + DuckDB)</h3>
+        <h3 className="text-xs font-semibold text-[var(--muted)]">1. Data layer (dbt + Supabase Postgres)</h3>
         <Step number="1" title="Typed seeds & staging validation">
           Raw customer, order, and item CSVs load with explicit types (<code>DECIMAL(10,2)</code>, <code>INTEGER</code>,{" "}
           <code>DATE</code>). 89 dbt tests enforce uniqueness, foreign keys, accepted values, and positive totals.
@@ -50,8 +50,9 @@ export function MethodologyPage() {
         </Step>
         <Step number="2" title="AST allowlist & sandboxed execution">
           <code>sqlglot</code> allows only a single read-only query against <code>obt_orders</code> or <code>dim_customers</code>,
-          blocking table functions, file readers, and multi-statement SQL. DuckDB runs with <code>read_only=True</code>,{" "}
-          <code>enable_external_access=False</code>, and a 5s interrupt timeout (plus 1 bounded repair retry).
+          blocking table functions, system catalogs, and multi-statement SQL. Postgres runs inside{" "}
+          <code>SET TRANSACTION READ ONLY</code>,{" "}
+          <code>search_path = marts</code>, and a 5s <code>statement_timeout</code> (plus 1 bounded repair retry).
         </Step>
         <Step number="3" title="Deterministic UI guards & observability">
           Code enforces KPI/chart/donut/table rules from the actual result shape, guarantees Completed-order disclosure in prose,

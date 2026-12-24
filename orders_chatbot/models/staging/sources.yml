@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Append-only raw tables ingested into Supabase Postgres by ingestion/.
+    schema: raw
+    loaded_at_field: _ingested_at
+    freshness:
+      warn_after: {count: 30, period: hour}
+      error_after: {count: 72, period: hour}
+    tables:
+      - name: customers
+        description: Append-only customer records with ingestion metadata.
+      - name: orders
+        description: Append-only order events (may contain multiple rows per order_id for status updates).
+      - name: order_items
+        description: Append-only order line items.

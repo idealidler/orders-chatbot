@@ -21,7 +21,7 @@ const CLOUD_WORDS: CloudWord[] = [
   { text: "dbt", x: 56, y: 7, size: 29, weight: 700, rotate: -4, tone: 2 },
   { text: "incremental", x: 69, y: 5, size: 16, weight: 500, rotate: 2, tone: 3 },
   { text: "engineering", x: 83, y: 7, size: 22, weight: 600, rotate: -3, tone: 1 },
-  { text: "duckdb", x: 94, y: 10, size: 18, weight: 600, rotate: 5, tone: 2 },
+  { text: "postgres", x: 94, y: 10, size: 18, weight: 600, rotate: 5, tone: 2 },
 
   // Upper mid band
   { text: "olap", x: 4, y: 16, size: 19, weight: 600, rotate: 4, tone: 2 },

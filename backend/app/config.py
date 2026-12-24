@@ -9,12 +9,13 @@ from dotenv import load_dotenv
 # (including db.py and schema_context.py) sees consistent settings
 # regardless of import order.
 REPO_ROOT = Path(__file__).resolve().parents[2]
-load_dotenv(REPO_ROOT / ".env")
+load_dotenv(REPO_ROOT / ".env", interpolate=False)
 
 DEFAULT_ORIGINS = "http://localhost:5173"
 DEFAULT_MODEL = "gpt-6-luna"
 DEFAULT_REASONING_EFFORT = "medium"
 ALLOWED_TABLES: frozenset[str] = frozenset({"obt_orders", "dim_customers"})
+ALLOWED_SCHEMAS: frozenset[str] = frozenset({"marts"})
 
 
 def _parse_origins(raw: str) -> tuple[str, ...]:
@@ -39,7 +40,7 @@ class Settings:
     openai_api_key: str | None
     openai_model: str
     openai_reasoning_effort: str | None
-    duckdb_path: Path
+    supabase_db_url: str | None
     manifest_path: Path
     telemetry_db_path: Path
     cors_origins: tuple[str, ...]
@@ -60,6 +61,7 @@ def load_settings() -> Settings:
         or os.environ.get("CORS_ORIGIN")
         or DEFAULT_ORIGINS
     )
+    raw_db_url = os.environ.get("SUPABASE_DB_URL", "").strip() or None
     return Settings(
         openai_api_key=os.environ.get("OPENAI_API_KEY"),
         openai_model=os.environ.get("OPENAI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL,
@@ -67,9 +69,7 @@ def load_settings() -> Settings:
             os.environ.get("OPENAI_REASONING_EFFORT"),
             default=DEFAULT_REASONING_EFFORT,
         ),
-        duckdb_path=Path(
-            os.environ.get("DUCKDB_PATH", str(REPO_ROOT / "orders_chatbot.duckdb"))
-        ),
+        supabase_db_url=raw_db_url,
         manifest_path=Path(
             os.environ.get(
                 "DBT_MANIFEST_PATH",

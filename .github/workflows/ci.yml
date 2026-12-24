@@ -8,6 +8,8 @@ on:
 jobs:
   data-and-backend:
     runs-on: ubuntu-latest
+    env:
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -20,14 +22,12 @@ jobs:
       - name: Install backend & dbt dependencies
         run: pip install -r backend/requirements.txt
 
-      - name: Build & test dbt project
-        working-directory: orders_chatbot
+      - name: Build & test dbt project on Supabase Postgres
         run: |
-          DBT_PROFILES_DIR=. dbt deps
-          DBT_PROFILES_DIR=. dbt seed --full-refresh --target prod
-          DBT_PROFILES_DIR=. dbt run --target prod
-          DBT_PROFILES_DIR=. dbt test --target prod
-          DBT_PROFILES_DIR=. dbt docs generate --target prod
+          python orders_chatbot/dbt_runner.py deps
+          python orders_chatbot/dbt_runner.py run --target prod
+          python orders_chatbot/dbt_runner.py test --target prod
+          python orders_chatbot/dbt_runner.py docs generate --target prod
 
       - name: Run backend unit & API tests
         run: python -m unittest discover -s backend/tests -v

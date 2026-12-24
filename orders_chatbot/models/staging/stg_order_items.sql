@@ -1,6 +1,15 @@
 with source as (
 
-    select * from {{ ref('raw_order_items') }}
+    select distinct on (item_id)
+        item_id,
+        order_id,
+        product_name,
+        category,
+        price,
+        quantity,
+        source_updated_at
+    from {{ source('raw', 'order_items') }}
+    order by item_id, source_updated_at desc, _raw_id desc
 
 ),
 

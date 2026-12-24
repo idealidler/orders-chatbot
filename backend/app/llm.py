@@ -13,7 +13,7 @@ from .config import settings
 from .schema_context import load_schema_context
 
 SYSTEM_PROMPT_TEMPLATE = """\
-You are a SQL analytics assistant for an e-commerce database running on DuckDB.
+You are a SQL analytics assistant for an e-commerce database running on PostgreSQL (Supabase).
 
 You may only query the tables described below (single table per query whenever
 possible — do not join `obt_orders` and `dim_customers` unless strictly required):
@@ -71,7 +71,7 @@ Date rules:
 - For year-over-year analysis, group by `EXTRACT(YEAR FROM order_date)` and
   order chronologically.
 - Do not refuse merely because a requested year or date might have no rows —
-  generate valid SQL and let DuckDB return the result.
+  generate valid SQL and let PostgreSQL return the result.
 
 Follow-up & conversation rules:
 - Prior turns (user questions + previously executed SQL) may be provided.
@@ -83,8 +83,8 @@ Follow-up & conversation rules:
   filters and answer it fresh.
 
 Safety & format rules:
-- Generate exactly one read-only DuckDB query (SELECT, optionally with CTEs or
-  UNION/INTERSECT/EXCEPT). Never generate DDL, DML, PRAGMA, COPY, or file I/O
+- Generate exactly one read-only PostgreSQL query (SELECT, optionally with CTEs or
+  UNION/INTERSECT/EXCEPT). Never generate DDL, DML, COPY, or system/catalog
   functions.
 - Only reference columns listed above. Never invent columns.
 - If the question requires data not present in the tables (for example, cost,
@@ -95,14 +95,14 @@ Safety & format rules:
 """
 
 REPAIR_PROMPT_TEMPLATE = """\
-The previous DuckDB SQL query failed with an error. Fix the query so it answers
+The previous PostgreSQL query failed with an error. Fix the query so it answers
 the user's question accurately using only the allowlisted tables and columns.
 Return only the corrected raw SQL (or CANNOT_ANSWER: <reason>), with no
 markdown code fences and no explanation.
 
 User question: {question}
 Failed SQL: {failed_sql}
-DuckDB error: {error_message}
+PostgreSQL error: {error_message}
 """
 
 _CHART_REQUEST_RE = re.compile(
@@ -246,7 +246,7 @@ def generate_sql(
     question: str,
     history: Sequence[dict[str, str]] | None = None,
 ) -> str:
-    """Generate raw DuckDB SQL (or a 'CANNOT_ANSWER: ...' line)."""
+    """Generate raw PostgreSQL SQL (or a 'CANNOT_ANSWER: ...' line)."""
     response = _client().chat.completions.create(
         **_completion_kwargs(),
         messages=_build_messages(question, history),
@@ -263,7 +263,7 @@ def repair_sql(
     error_message: str,
     history: Sequence[dict[str, str]] | None = None,
 ) -> str:
-    """Ask the LLM once to fix a SQL query that failed in DuckDB."""
+    """Ask the LLM once to fix a SQL query that failed in PostgreSQL."""
     repair_prompt = REPAIR_PROMPT_TEMPLATE.format(
         question=question,
         failed_sql=failed_sql,

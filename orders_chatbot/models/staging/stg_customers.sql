@@ -1,6 +1,14 @@
 with source as (
 
-    select * from {{ ref('raw_customers') }}
+    select distinct on (customer_id)
+        customer_id,
+        first_name,
+        segment,
+        region,
+        signup_date,
+        source_updated_at
+    from {{ source('raw', 'customers') }}
+    order by customer_id, source_updated_at desc, _raw_id desc
 
 ),
 

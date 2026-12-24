@@ -1,53 +1,56 @@
-"""AST-based allowlist validator for LLM-generated DuckDB SQL.
+"""AST-based allowlist validator for LLM-generated PostgreSQL SQL.
 
 Only a single read-only query (SELECT or set operation such as UNION /
 INTERSECT / EXCEPT, optionally with CTEs) referencing allowlisted mart
-tables is permitted. Table-returning functions, external readers,
-system catalogs, DDL/DML, INTO clauses, and multi-statement inputs are
-rejected unconditionally.
+tables is permitted. Table-returning functions, system catalogs, DDL/DML,
+INTO clauses, locking clauses, and multi-statement inputs are rejected
+unconditionally.
 """
 import re
 
 import sqlglot
 from sqlglot import exp
 
-from .config import ALLOWED_TABLES
+from .config import ALLOWED_SCHEMAS, ALLOWED_TABLES
 
-ALLOWED_SCHEMAS: frozenset[str] = frozenset({"main"})
-
-# Defense-in-depth blocklist for scalar/table functions that read external
-# resources, inspect environment/configuration, or execute nested SQL.
+# Defense-in-depth blocklist for scalar/table functions that inspect server
+# state, access files/network, sleep, or execute nested SQL.
 BLOCKED_FUNCTIONS: frozenset[str] = frozenset(
     {
+        "current_setting",
+        "set_config",
+        "current_user",
+        "session_user",
+        "current_role",
+        "current_database",
+        "current_schema",
+        "current_schemas",
+        "current_version",
+        "version",
+        "inet_server_addr",
+        "inet_client_addr",
+        "query_to_xml",
+        "query_to_xml_and_xmlschema",
+        "table_to_xml",
+        "database_to_xml",
+        "copy",
         "read_csv",
         "read_csv_auto",
         "read_parquet",
         "read_json",
-        "read_json_auto",
-        "read_ndjson",
-        "read_ndjson_auto",
-        "read_text",
-        "read_blob",
-        "read_xlsx",
-        "sniff_csv",
-        "glob",
-        "postgres_scan",
-        "sqlite_scan",
-        "mysql_scan",
-        "iceberg_scan",
-        "delta_scan",
-        "query",
-        "query_table",
         "getenv",
-        "current_setting",
-        "current_user",
-        "session_user",
         "http_get",
         "http_post",
     }
 )
 
-BLOCKED_FUNCTION_PREFIXES: tuple[str, ...] = ("duckdb_", "pragma_")
+BLOCKED_FUNCTION_PREFIXES: tuple[str, ...] = (
+    "pg_",
+    "lo_",
+    "dblink",
+    "duckdb_",
+    "pragma_",
+)
 
 _CODE_FENCE_RE = re.compile(
     r"^\s*```(?:sql)?\s*(.*?)\s*```\s*$",
@@ -74,15 +77,14 @@ def _collect_cte_names(statement: exp.Expression) -> set[str]:
 
 
 def _validate_table_ref(table: exp.Table, cte_names: set[str]) -> None:
-    # Reject table-valued function calls wrapped inside a FROM/JOIN Table node
-    # (e.g. SELECT * FROM read_csv('/etc/passwd') or duckdb_secrets()).
+    # Reject table-valued function calls wrapped inside a FROM/JOIN Table node.
     if not isinstance(table.this, exp.Identifier):
         raise UnsafeSQLError(
-            f"Table-valued function or dynamic source is not allowed: {table.sql(dialect='duckdb')}"
+            f"Table-valued function or dynamic source is not allowed: {table.sql(dialect='postgres')}"
         )
 
     if table.catalog:
-        raise UnsafeSQLError(f"Cross-catalog references are not allowed: {table.sql(dialect='duckdb')}")
+        raise UnsafeSQLError(f"Cross-catalog references are not allowed: {table.sql(dialect='postgres')}")
 
     if table.db and table.db.lower() not in ALLOWED_SCHEMAS:
         raise UnsafeSQLError(f"Schema '{table.db}' is not allowed.")
@@ -102,18 +104,19 @@ def _validate_functions(statement: exp.Expression) -> None:
         # For unknown/dialect-specific functions, sqlglot returns an Anonymous
         # node whose sql_name() is the literal string "ANONYMOUS" — read .name.
         if isinstance(func, exp.Anonymous):
-            name = (func.name or "").lower()
+            names = {(func.name or "").lower()}
         else:
-            name = (func.sql_name() or "").lower()
-        if name in BLOCKED_FUNCTIONS or name.startswith(BLOCKED_FUNCTION_PREFIXES):
-            raise UnsafeSQLError(f"Function '{name}' is not allowed.")
+            names = {(func.sql_name() or "").lower(), (func.key or "").lower()}
+        for name in names:
+            if name in BLOCKED_FUNCTIONS or name.startswith(BLOCKED_FUNCTION_PREFIXES):
+                raise UnsafeSQLError(f"Function '{name}' is not allowed.")
 
 
 def validate_select_only(
     sql: str,
     allowed_tables: frozenset[str] = ALLOWED_TABLES,
 ) -> str:
-    """Validate and normalize `sql` to a single safe read-only DuckDB query.
+    """Validate and normalize `sql` to a single safe read-only PostgreSQL query.
 
     Raises UnsafeSQLError on any violation.
     """
@@ -122,7 +125,7 @@ def validate_select_only(
         raise UnsafeSQLError("SQL query is empty.")
 
     try:
-        statements = [s for s in sqlglot.parse(cleaned, read="duckdb") if s is not None]
+        statements = [s for s in sqlglot.parse(cleaned, read="postgres") if s is not None]
     except Exception as exc:
         raise UnsafeSQLError(f"Could not parse SQL: {exc}") from exc
 
@@ -154,7 +157,7 @@ def validate_select_only(
             if not isinstance(table.this, exp.Identifier):
                 raise UnsafeSQLError("Table-valued functions are not allowed.")
             if table.catalog or (table.db and table.db.lower() not in ALLOWED_SCHEMAS):
-                raise UnsafeSQLError(f"Disallowed schema/catalog in: {table.sql(dialect='duckdb')}")
+                raise UnsafeSQLError(f"Disallowed schema/catalog in: {table.sql(dialect='postgres')}")
             name = table.name.lower()
             if name not in {t.lower() for t in allowed_tables} and name not in cte_names:
                 raise UnsafeSQLError(f"Table '{table.name}' is not allowed.")
@@ -163,4 +166,4 @@ def validate_select_only(
 
     # Return canonicalized, readable SQL emitted by sqlglot so comments or
     # smuggled tokens cannot survive validation.
-    return statement.sql(dialect="duckdb", pretty=True)
+    return statement.sql(dialect="postgres", pretty=True)

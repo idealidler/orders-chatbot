@@ -7,8 +7,8 @@ openai==3.16.1
 
 # SQL safety validation & warehouse engine
 sqlglot==30.18.0
-duckdb==1.5.5
+psycopg[binary]==3.3.11
 
-# dbt transformation pipeline (used by Render buildCommand)
+# dbt transformation pipeline
 dbt-core==1.12.5
-dbt-duckdb==1.11.0
+dbt-postgres==1.11.0

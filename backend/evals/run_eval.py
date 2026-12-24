@@ -17,8 +17,6 @@ from pathlib import Path
 import sys
 import time
 
-import duckdb
-
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
@@ -252,9 +250,9 @@ def _run_case_live(case: dict) -> CaseResult:
         except sql_guard.UnsafeSQLError as exc:
             failures.append(f"sql_guard blocked SQL: {exc} | sql={llm_output}")
             break
-        except duckdb.Error as exc:
+        except db.DBError as exc:
             if attempt >= config.settings.max_sql_retries:
-                failures.append(f"DuckDB error after repair: {exc} | sql={safe_sql}")
+                failures.append(f"PostgreSQL error after repair: {exc} | sql={safe_sql}")
                 break
             repaired = True
             llm_output = llm.repair_sql(case["question"], safe_sql or llm_output, str(exc), history=history)

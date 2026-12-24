@@ -1,5 +1,5 @@
 """Lightweight structured query logging and SQLite persistence for query
-telemetry. Stored separately from the read-only DuckDB warehouse so analytical
+telemetry. Stored separately from the read-only PostgreSQL warehouse so analytical
 query execution remains structurally read-only. All failures are logged and
 swallowed so telemetry can never break user-facing /query responses."""
 from datetime import datetime, timezone
