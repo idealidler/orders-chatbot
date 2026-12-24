@@ -1,0 +1,55 @@
+name: Daily Raw Ingestion
+
+on:
+  schedule:
+    # Runs daily at 13:00 UTC (8:00 AM EST / 9:00 AM EDT)
+    - cron: "0 13 * * *"
+  workflow_dispatch:
+    inputs:
+      run_date:
+        description: "Optional target date (YYYY-MM-DD, defaults to today UTC)"
+        required: false
+        type: string
+      force:
+        description: "Re-run even if this date already succeeded"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: ingestion/requirements.txt
+
+      - name: Install ingestion dependencies
+        run: pip install -r ingestion/requirements.txt
+
+      - name: Run daily synthetic ingestion
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          INPUT_RUN_DATE: ${{ inputs.run_date }}
+          INPUT_FORCE: ${{ inputs.force }}
+        run: |
+          args=()
+          if [ -n "$INPUT_RUN_DATE" ]; then
+            args+=(--run-date "$INPUT_RUN_DATE")
+          fi
+          if [ "$INPUT_FORCE" = "true" ]; then
+            args+=(--force)
+          fi
+          python -m ingestion.daily_ingest "${args[@]}"
