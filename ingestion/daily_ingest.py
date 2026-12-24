@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, time, timezone
-from decimal import Decimal
 import random
 
 from .db import connect, has_successful_run, track_run
@@ -25,18 +24,6 @@ SEGMENTS = ["Enterprise", "Mid-Market", "SMB"]
 SEGMENT_WEIGHTS = [0.2, 0.35, 0.45]
 REGIONS = ["North America", "Europe", "Asia", "LATAM"]
 REGION_WEIGHTS = [0.45, 0.25, 0.2, 0.1]
-
-CATALOG = [
-    ("Laptop Pro", "Electronics", Decimal("1200.00")),
-    ("4K Monitor", "Electronics", Decimal("400.00")),
-    ("Noise Cancelling Headphones", "Electronics", Decimal("300.00")),
-    ("Standing Desk", "Furniture", Decimal("600.00")),
-    ("Office Chair", "Furniture", Decimal("250.00")),
-    ("Mechanical Keyboard", "Accessories", Decimal("130.00")),
-    ("Webcam 1080p", "Accessories", Decimal("80.00")),
-    ("Monitor Stand", "Accessories", Decimal("75.00")),
-    ("Wireless Mouse", "Accessories", Decimal("50.00")),
-]
 
 
 def _max_numeric_id(cur, table: str, id_col: str) -> int:
@@ -71,6 +58,23 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                 next_customer_num = _max_numeric_id(cur, "raw.customers", "customer_id") + 1
                 next_order_num = _max_numeric_id(cur, "raw.orders", "order_id") + 1
                 next_item_num = _max_numeric_id(cur, "raw.order_items", "item_id") + 1
+
+                cur.execute(
+                    """
+                    select product_id, product_name, category, list_price
+                    from (
+                        select distinct on (product_id)
+                            product_id, product_name, category, list_price, is_active
+                        from raw.products
+                        order by product_id, source_updated_at desc, _raw_id desc
+                    ) latest_products
+                    where is_active
+                    order by product_id
+                    """
+                )
+                catalog = cur.fetchall()
+                if not catalog:
+                    raise RuntimeError("No active products found in raw.products.")
 
                 cur.execute("select distinct customer_id from raw.customers")
                 customer_ids = [row[0] for row in cur.fetchall()]
@@ -157,11 +161,12 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                     for _ in range(rng.randint(1, 5)):
                         iid = f"I-{next_item_num:06d}"
                         next_item_num += 1
-                        product_name, category, price = rng.choice(CATALOG)
+                        product_id, product_name, category, price = rng.choice(catalog)
                         quantity = rng.randint(1, 4)
                         order_item_rows.append((
                             iid,
                             oid,
+                            product_id,
                             product_name,
                             category,
                             price,
@@ -199,7 +204,7 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                     with cur.copy(
                         """
                         copy raw.order_items (
-                            item_id, order_id, product_name, category, price, quantity,
+                            item_id, order_id, product_id, product_name, category, price, quantity,
                             source_updated_at, _source_system, _batch_id
                         ) from stdin
                         """

@@ -1,0 +1,10 @@
+product_id,product_name,category,list_price,unit_cost,supplier,is_active
+P-001,Laptop Pro,Electronics,1200.00,780.00,Apex Hardware,true
+P-002,4K Monitor,Electronics,400.00,240.00,VisionTech Co,true
+P-003,Noise Cancelling Headphones,Electronics,300.00,165.00,SoundWave Labs,true
+P-004,Standing Desk,Furniture,600.00,350.00,ErgoWorks,true
+P-005,Office Chair,Furniture,250.00,135.00,ErgoWorks,true
+P-006,Mechanical Keyboard,Accessories,130.00,62.00,KeyCraft Supply,true
+P-007,Webcam 1080p,Accessories,80.00,38.00,VisionTech Co,true
+P-008,Monitor Stand,Accessories,75.00,32.00,ErgoWorks,true
+P-009,Wireless Mouse,Accessories,50.00,21.00,KeyCraft Supply,true

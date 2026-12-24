@@ -2,13 +2,13 @@
 
 with customers as (
 
-    select * from {{ ref('stg_customers') }}
+    select * from {{ ref('core_dim_customers') }}
 
 ),
 
 orders as (
 
-    select * from {{ ref('stg_orders') }}
+    select * from {{ ref('fct_orders') }}
 
 ),
 
@@ -16,8 +16,8 @@ order_revenue as (
 
     select
         order_id,
-        cast(sum(price * quantity) as decimal(12, 2)) as order_revenue
-    from {{ ref('stg_order_items') }}
+        cast(sum(line_item_revenue) as decimal(12, 2)) as order_revenue
+    from {{ ref('fct_order_items') }}
     group by order_id
 
 ),
@@ -27,16 +27,16 @@ customer_orders as (
     select
         orders.customer_id,
         count(*) as total_orders,
-        count(*) filter (where orders.status = 'Completed') as completed_orders,
-        count(*) filter (where orders.status = 'Cancelled') as cancelled_orders,
-        count(*) filter (where orders.status = 'Returned') as returned_orders,
-        count(*) filter (where orders.status = 'Processing') as processing_orders,
+        count(*) filter (where orders.order_status = 'Completed') as completed_orders,
+        count(*) filter (where orders.order_status = 'Cancelled') as cancelled_orders,
+        count(*) filter (where orders.order_status = 'Returned') as returned_orders,
+        count(*) filter (where orders.order_status = 'Processing') as processing_orders,
         min(orders.order_date) as first_order_date,
         max(orders.order_date) as last_order_date,
         cast(coalesce(sum(order_revenue.order_revenue), 0) as decimal(14, 2)) as gross_revenue,
         cast(
             coalesce(
-                sum(order_revenue.order_revenue) filter (where orders.status = 'Completed'),
+                sum(order_revenue.order_revenue) filter (where orders.order_status = 'Completed'),
                 0
             ) as decimal(14, 2)
         ) as completed_revenue

@@ -30,6 +30,44 @@ models:
         data_tests:
           - not_null
 
+  - name: stg_products
+    columns:
+      - name: product_sk
+        data_tests:
+          - unique
+          - not_null
+      - name: product_id
+        data_tests:
+          - unique
+          - not_null
+      - name: product_name
+        data_tests:
+          - not_null
+      - name: category
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Electronics', 'Furniture', 'Accessories']
+      - name: list_price
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: unit_cost
+        data_tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "> 0"
+      - name: supplier
+        data_tests:
+          - not_null
+      - name: is_active
+        data_tests:
+          - not_null
+
   - name: stg_orders
     columns:
       - name: order_sk
@@ -74,15 +112,13 @@ models:
               arguments:
                 to: ref('stg_orders')
                 field: order_id
-      - name: product_name
+      - name: product_id
         data_tests:
           - not_null
-      - name: category
-        data_tests:
-          - not_null
-          - accepted_values:
+          - relationships:
               arguments:
-                values: ['Electronics', 'Furniture', 'Accessories']
+                to: ref('stg_products')
+                field: product_id
       - name: price
         data_tests:
           - not_null

@@ -25,8 +25,11 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
 
 def run_backfill(force: bool = False) -> None:
     customers = _read_csv(SEEDS_DIR / "raw_customers.csv")
+    products = _read_csv(SEEDS_DIR / "raw_products.csv")
     orders = _read_csv(SEEDS_DIR / "raw_orders.csv")
     order_items = _read_csv(SEEDS_DIR / "raw_order_items.csv")
+
+    product_id_by_name = {row["product_name"]: row["product_id"] for row in products}
 
     order_date_by_id = {row["order_id"]: row["order_date"] for row in orders}
     run_date = max(date.fromisoformat(r["order_date"]) for r in orders)
@@ -85,7 +88,7 @@ def run_backfill(force: bool = False) -> None:
                 with cur.copy(
                     """
                     copy raw.order_items (
-                        item_id, order_id, product_name, category, price, quantity,
+                        item_id, order_id, product_id, product_name, category, price, quantity,
                         source_updated_at, _source_system, _batch_id
                     ) from stdin
                     """
@@ -95,6 +98,7 @@ def run_backfill(force: bool = False) -> None:
                         copy.write_row((
                             r["item_id"],
                             r["order_id"],
+                            product_id_by_name[r["product_name"]],
                             r["product_name"],
                             r["category"],
                             Decimal(r["price"]),

@@ -14,4 +14,6 @@ sources:
       - name: orders
         description: Append-only order events (may contain multiple rows per order_id for status updates).
       - name: order_items
-        description: Append-only order line items.
+        description: Append-only order line items linked to raw.products via product_id.
+      - name: products
+        description: Append-only product catalog master data (product_name, category, list_price, unit_cost, supplier).
