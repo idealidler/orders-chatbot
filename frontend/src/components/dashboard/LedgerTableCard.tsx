@@ -47,10 +47,10 @@ export function LedgerTableCard({
   dataProfile,
   maxOrderDate,
   matrixRows,
-  selectedYear,
-  selectedSegment,
-  selectedRegion,
-  onSelectYear,
+  selectedYears,
+  selectedSegments,
+  selectedRegions,
+  onToggleYear,
   onToggleMatrixCell,
   onClearMatrix,
   onAskQuestion,
@@ -60,10 +60,10 @@ export function LedgerTableCard({
   dataProfile?: DataProfile;
   maxOrderDate: string | null;
   matrixRows: SegmentRegionMetric[];
-  selectedYear: number | null;
-  selectedSegment: string | null;
-  selectedRegion: string | null;
-  onSelectYear: (year: number | null) => void;
+  selectedYears: number[];
+  selectedSegments: string[];
+  selectedRegions: string[];
+  onToggleYear: (year: number) => void;
   onToggleMatrixCell: (segment: string, region: string) => void;
   onClearMatrix: () => void;
   onAskQuestion: (question: string) => void;
@@ -365,11 +365,11 @@ export function LedgerTableCard({
               </thead>
               <tbody className="divide-y divide-[var(--border)]">
                 {annualRows.map((ar) => {
-                  const isSelected = selectedYear === ar.year;
+                  const isSelected = selectedYears.includes(ar.year);
                   return (
                     <tr
                       key={ar.year}
-                      onClick={() => onSelectYear(isSelected ? null : ar.year)}
+                      onClick={() => onToggleYear(ar.year)}
                       className={`cursor-pointer transition-colors ${
                         isSelected ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--surface-muted)]"
                       }`}
@@ -426,8 +426,8 @@ export function LedgerTableCard({
           <MatrixTable
             rows={matrixRows}
             mode={matrixMode}
-            selectedSegment={selectedSegment}
-            selectedRegion={selectedRegion}
+            selectedSegments={selectedSegments}
+            selectedRegions={selectedRegions}
             onToggleCell={onToggleMatrixCell}
             onClearSelection={onClearMatrix}
           />
@@ -524,15 +524,15 @@ function matrixSecondary(cell: SegmentRegionMetric | undefined, mode: MatrixMode
 function MatrixTable({
   rows,
   mode,
-  selectedSegment,
-  selectedRegion,
+  selectedSegments,
+  selectedRegions,
   onToggleCell,
   onClearSelection,
 }: {
   rows: SegmentRegionMetric[];
   mode: MatrixMode;
-  selectedSegment: string | null;
-  selectedRegion: string | null;
+  selectedSegments: string[];
+  selectedRegions: string[];
   onToggleCell: (segment: string, region: string) => void;
   onClearSelection: () => void;
 }) {
@@ -582,13 +582,17 @@ function MatrixTable({
     return <div className="p-8 text-center text-sm text-[var(--muted)]">No segment or region data.</div>;
   }
 
+  const hasMatrixFilter = selectedSegments.length > 0 || selectedRegions.length > 0;
+
   return (
     <div className="overflow-x-auto">
-      {(selectedSegment || selectedRegion) && (
+      {hasMatrixFilter && (
         <div className="flex items-center justify-between border-b border-[var(--border)] bg-[var(--accent-soft)]/50 px-4 py-2 text-xs">
           <span className="text-[var(--ink)]">
-            Filtered to <strong>{selectedSegment ?? "All segments"}</strong> ×{" "}
-            <strong>{selectedRegion ?? "All regions"}</strong>
+            Filtered to{" "}
+            <strong>{selectedSegments.length ? selectedSegments.join(", ") : "All segments"}</strong>{" "}
+            ×{" "}
+            <strong>{selectedRegions.length ? selectedRegions.join(", ") : "All regions"}</strong>
           </span>
           <button
             type="button"
@@ -622,13 +626,13 @@ function MatrixTable({
                   val <= 0 ? 0 : mode === "aov" || mode === "active"
                     ? (val - minV) / Math.max(maxV - minV, 1e-6)
                     : val / Math.max(maxV, 1);
-                const selected = selectedSegment === seg && selectedRegion === reg;
-                const dimmed =
-                  Boolean(selectedSegment || selectedRegion) &&
-                  !(
-                    (!selectedSegment || selectedSegment === seg) &&
-                    (!selectedRegion || selectedRegion === reg)
-                  );
+                const segMatch = selectedSegments.length === 0 || selectedSegments.includes(seg);
+                const regMatch = selectedRegions.length === 0 || selectedRegions.includes(reg);
+                const selected =
+                  hasMatrixFilter &&
+                  selectedSegments.includes(seg) &&
+                  selectedRegions.includes(reg);
+                const dimmed = hasMatrixFilter && !(segMatch && regMatch);
                 return (
                   <td key={reg} className="p-1.5">
                     <button

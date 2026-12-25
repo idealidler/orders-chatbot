@@ -312,7 +312,7 @@ Presentation rules:
   a pie/donut/share).
 
 Writing rules:
-- Write 1–2 concise sentences with **bold** for the key takeaway figure(s).
+- Write 1–2 concise sentences with **bold** for the key takeaway figure(s). Do not use em dashes.
 - NEVER include Markdown tables (`| col | col |`), raw pipe syntax, or full
   row-by-row dumps in `answer` — the UI already displays the chart and
   interactive table right below. Just summarize the headline insight (e.g.

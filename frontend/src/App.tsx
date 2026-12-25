@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { fetchDashboardMetrics, type DashboardMetrics, type DataProfile } from "./api";
 import { AppSidebar } from "./components/AppSidebar";
+import { ArchitectureModal } from "./components/ArchitectureModal";
 import { Composer } from "./components/Composer";
 import { DashboardPage } from "./components/DashboardPage";
 import { EmptyState } from "./components/EmptyState";
@@ -17,11 +18,21 @@ import { useConversation } from "./hooks/useConversation";
 import { useTheme } from "./hooks/useTheme";
 import type { DrawerTab } from "./types";
 
+const ARCH_MODAL_DISMISSED_KEY = "orders-arch-modal-dismissed";
+
 function getInitialPage(): AppPage {
   if (typeof window !== "undefined" && window.location.hash === "#chat") {
     return "chat";
   }
   return "dashboard";
+}
+
+function getInitialArchOpen(): boolean {
+  try {
+    return window.localStorage.getItem(ARCH_MODAL_DISMISSED_KEY) !== "1";
+  } catch {
+    return true;
+  }
 }
 
 function App() {
@@ -39,9 +50,9 @@ function App() {
   const [question, setQuestion] = useState("");
   const [activePage, setActivePage] = useState<AppPage>(getInitialPage);
   const [activeDrawer, setActiveDrawer] = useState<DrawerTab | null>(null);
+  const [archModalOpen, setArchModalOpen] = useState<boolean>(getInitialArchOpen);
   const [dataProfile, setDataProfile] = useState<DataProfile | null>(null);
   const [lastIngestedAt, setLastIngestedAt] = useState<string | null>(null);
-  const [autoRefresh, setAutoRefresh] = useState(true);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const scrollContainerRef = useRef<HTMLElement>(null);
 
@@ -88,6 +99,15 @@ function App() {
     });
   }, [messages, loading, activePage]);
 
+  function handleCloseArchModal() {
+    setArchModalOpen(false);
+    try {
+      window.localStorage.setItem(ARCH_MODAL_DISMISSED_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  }
+
   function handleSubmit() {
     const value = question;
     setQuestion("");
@@ -121,18 +141,17 @@ function App() {
         onNewChat={handleNewChat}
         dataProfile={dataProfile}
         lastIngestedAt={lastIngestedAt}
-        autoRefresh={autoRefresh}
         mobileOpen={mobileMenuOpen}
         onCloseMobile={() => setMobileMenuOpen(false)}
       />
 
-      {/* Inset main application surface — mirrors shadcn dashboard-01 */}
       <div className="flex min-w-0 flex-1 flex-col bg-[var(--canvas)] lg:m-2 lg:ml-0 lg:overflow-hidden lg:rounded-xl lg:border lg:border-[var(--border)]">
         <Header
           theme={theme}
           onToggleTheme={toggleTheme}
           activePage={activePage}
           onOpenMobileMenu={() => setMobileMenuOpen(true)}
+          onOpenArchitecture={() => setArchModalOpen(true)}
           hasMessages={messages.length > 0}
           onClear={clearConversation}
         />
@@ -142,8 +161,6 @@ function App() {
             <DashboardPage
               onAskQuestion={handleRunImmediate}
               onMetricsLoaded={handleMetricsLoaded}
-              autoRefresh={autoRefresh}
-              onToggleAutoRefresh={() => setAutoRefresh((v) => !v)}
             />
           </main>
         ) : (
@@ -211,6 +228,12 @@ function App() {
         onSelectTab={setActiveDrawer}
         onClose={() => setActiveDrawer(null)}
         onRunExample={handleRunImmediate}
+      />
+
+      <ArchitectureModal
+        open={archModalOpen}
+        onClose={handleCloseArchModal}
+        onOpenSchema={() => setActiveDrawer("data")}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import {
+  BookMarked,
   BookOpen,
   Database,
   LayoutDashboard,
@@ -20,7 +21,6 @@ export function AppSidebar({
   onNewChat,
   dataProfile,
   lastIngestedAt,
-  autoRefresh,
   mobileOpen,
   onCloseMobile,
 }: {
@@ -31,7 +31,6 @@ export function AppSidebar({
   onNewChat: () => void;
   dataProfile?: DataProfile | null;
   lastIngestedAt?: string | null;
-  autoRefresh: boolean;
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }) {
@@ -110,6 +109,15 @@ export function AppSidebar({
         <div className="space-y-0.5">
           <p className="px-2.5 pb-1.5 text-[11.5px] font-medium text-[var(--muted)]">Reference</p>
           <NavItem
+            active={activeDrawer === "definitions"}
+            icon={BookMarked}
+            label="Data definitions"
+            onClick={() => {
+              onOpenDrawer("definitions");
+              onCloseMobile();
+            }}
+          />
+          <NavItem
             active={activeDrawer === "data"}
             icon={Database}
             label="Data & schema"
@@ -130,17 +138,12 @@ export function AppSidebar({
         </div>
       </nav>
 
-      {/* Live warehouse status footer */}
+      {/* Warehouse status footer */}
       <div className="mt-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${
-                autoRefresh ? "bg-[var(--positive)]" : "bg-[var(--muted)]"
-              }`}
-              aria-hidden="true"
-            />
-            Supabase live
+            <span className="h-1.5 w-1.5 rounded-full bg-[var(--positive)]" aria-hidden="true" />
+            Supabase Postgres
           </span>
           <span className="text-[11px] text-[var(--muted)]">dbt marts</span>
         </div>

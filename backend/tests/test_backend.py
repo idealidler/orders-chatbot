@@ -263,16 +263,26 @@ class TestApiEndpoints(unittest.TestCase):
         telemetry._initialized_path = None
         self._tmpdir.cleanup()
 
-    def test_metrics_caching_by_filter_key(self):
+    def test_metrics_caching_and_multiselect_parsing(self):
         fake = {"kpi": {"total_revenue": 100}, "monthly": [], "by_category": [], "by_segment_region": []}
         with patch.object(main, "fetch_dashboard_metrics", return_value=fake) as mock_fetch:
             r1 = self.client.get("/metrics")
             r2 = self.client.get("/metrics")
-            r3 = self.client.get("/metrics?year=2025")
+            r3 = self.client.get("/metrics?year=2025&year=2024&segment=Enterprise,SMB")
+            r4 = self.client.get("/metrics?year=2024,2025&segment=SMB&segment=Enterprise")
         self.assertEqual(r1.status_code, 200)
         self.assertEqual(r2.status_code, 200)
         self.assertEqual(r3.status_code, 200)
+        self.assertEqual(r4.status_code, 200)
         self.assertEqual(mock_fetch.call_count, 2)
+        mock_fetch.assert_called_with(
+            years=[2024, 2025],
+            segments=["Enterprise", "SMB"],
+            regions=None,
+            categories=None,
+        )
+        bad = self.client.get("/metrics?year=notayear")
+        self.assertEqual(bad.status_code, 422)
 
     def test_health_ok(self):
         response = self.client.get("/health")

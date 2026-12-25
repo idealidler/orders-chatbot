@@ -43,7 +43,7 @@ export function Composer({
           if (loading) onStop();
           else onSubmit();
         }}
-        className="ui-card mx-auto flex max-w-3xl items-end gap-2 px-3 py-2 transition focus-within:border-[var(--accent)]"
+        className="ui-card mx-auto flex max-w-3xl items-end gap-2 px-3 py-2 transition focus-within:border-[var(--border-strong)]"
       >
         <textarea
           ref={textareaRef}
@@ -63,7 +63,7 @@ export function Composer({
               : "Ask about revenue, orders, categories, SKUs, or accounts..."
           }
           aria-label="Question about your orders"
-          className="min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-6 text-[var(--ink)] outline-none placeholder:text-[var(--muted)]"
+          className="min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-1 text-[13.5px] leading-6 text-[var(--ink)] outline-none placeholder:text-[var(--muted)] focus:outline-none focus-visible:outline-none"
         />
         {loading ? (
           <button

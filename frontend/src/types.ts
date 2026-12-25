@@ -1,6 +1,6 @@
 import type { QueryResponse } from "./api";
 
-export type DrawerTab = "data" | "methodology";
+export type DrawerTab = "data" | "definitions" | "methodology";
 
 export type ChatMessage =
   | { id: string; role: "user"; text: string; timestamp: number }

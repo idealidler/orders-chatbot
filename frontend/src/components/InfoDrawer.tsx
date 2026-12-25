@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { X } from "lucide-react";
 import type { DataProfile } from "../api";
 import type { DrawerTab } from "../types";
+import { DataDefinitionsPage } from "./DataDefinitionsPage";
 import { DataSchemaPage } from "./DataSchemaPage";
 import { MethodologyPage } from "./MethodologyPage";
 
@@ -36,9 +37,12 @@ export function InfoDrawer({
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-2xl">
-        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-5">
-          <div className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 text-xs">
+      <aside className="relative z-10 flex h-full w-full max-w-2xl flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] px-5">
+          <div className="inline-flex h-8 max-w-full items-center overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 text-xs">
+            <DrawerTabButton active={activeTab === "definitions"} onClick={() => onSelectTab("definitions")}>
+              Definitions
+            </DrawerTabButton>
             <DrawerTabButton active={activeTab === "data"} onClick={() => onSelectTab("data")}>
               Data & schema
             </DrawerTabButton>
@@ -50,13 +54,15 @@ export function InfoDrawer({
             type="button"
             onClick={onClose}
             aria-label="Close panel"
-            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-6">
-          {activeTab === "data" ? (
+          {activeTab === "definitions" ? (
+            <DataDefinitionsPage />
+          ) : activeTab === "data" ? (
             <DataSchemaPage
               dataProfile={dataProfile}
               onSelectExample={(q) => {
@@ -86,7 +92,7 @@ function DrawerTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`h-full rounded-md px-3 font-medium transition ${
+      className={`h-full shrink-0 whitespace-nowrap rounded-md px-3 font-medium transition ${
         active
           ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
           : "text-[var(--muted)] hover:text-[var(--ink)]"

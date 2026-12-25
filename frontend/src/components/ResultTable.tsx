@@ -76,7 +76,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--muted)]">
         <span className="font-medium tabular-nums">
           {rows.length.toLocaleString()} {rows.length === 1 ? "row" : "rows"}
-          {truncated ? " (capped — narrow filters for full set)" : ""}
+          {truncated ? " (capped; narrow filters for full set)" : ""}
         </span>
         <button
           type="button"

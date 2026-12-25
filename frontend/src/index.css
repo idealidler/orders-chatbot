@@ -118,7 +118,6 @@ input {
 }
 
 button:focus-visible,
-textarea:focus-visible,
 input:focus-visible,
 [tabindex="0"]:focus-visible {
   outline: 2px solid var(--accent);
@@ -126,7 +125,9 @@ input:focus-visible,
 }
 
 select:focus,
-select:focus-visible {
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
   outline: none;
   box-shadow: none;
 }
@@ -151,6 +152,49 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* Subtle horizontal/vertical data-flow animation inside ArchitectureModal */
+@keyframes arch-flow-x {
+  0% {
+    transform: translateX(-6px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(26px);
+    opacity: 0;
+  }
+}
+
+@keyframes arch-flow-y {
+  0% {
+    transform: translateY(-4px);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+
+.arch-pulse-x {
+  animation: arch-flow-x 2.2s ease-in-out infinite;
+}
+
+.arch-pulse-y {
+  animation: arch-flow-y 2.2s ease-in-out infinite;
 }
 
 /* Slim modern scrollbars */

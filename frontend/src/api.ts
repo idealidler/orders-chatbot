@@ -127,10 +127,10 @@ export async function askQuestion(
 }
 
 export type DashboardFilters = {
-  year?: number | null;
-  segment?: string | null;
-  region?: string | null;
-  category?: string | null;
+  years?: number[];
+  segments?: string[];
+  regions?: string[];
+  categories?: string[];
 };
 
 export type DashboardKpi = {
@@ -224,10 +224,10 @@ export type DashboardMetrics = {
   by_product?: ProductMetric[];
   data_profile?: DataProfile;
   filters: {
-    year: number | null;
-    segment: string | null;
-    region: string | null;
-    category: string | null;
+    years: number[];
+    segments: string[];
+    regions: string[];
+    categories: string[];
   };
   options: {
     years: number[];
@@ -248,10 +248,10 @@ export async function fetchDashboardMetrics(
   }
 
   const params = new URLSearchParams();
-  if (filters.year) params.set("year", String(filters.year));
-  if (filters.segment) params.set("segment", filters.segment);
-  if (filters.region) params.set("region", filters.region);
-  if (filters.category) params.set("category", filters.category);
+  for (const y of filters.years ?? []) params.append("year", String(y));
+  for (const s of filters.segments ?? []) params.append("segment", s);
+  for (const r of filters.regions ?? []) params.append("region", r);
+  for (const c of filters.categories ?? []) params.append("category", c);
 
   const qs = params.toString();
   const endpoint = `${API_BASE}/metrics${qs ? `?${qs}` : ""}`;

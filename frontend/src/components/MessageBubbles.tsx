@@ -137,7 +137,7 @@ export function ErrorMessage({
 const STAGE_LABELS = [
   "Generating SQL query...",
   "Running against Supabase Postgres...",
-  "Still waiting — backend may be waking up...",
+  "Still waiting. The backend may be waking up...",
 ];
 
 export function TypingIndicator({ stage }: { stage: number }) {

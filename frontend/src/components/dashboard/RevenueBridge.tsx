@@ -7,7 +7,6 @@ import {
   ResponsiveContainer,
   Tooltip,
   XAxis,
-  YAxis,
 } from "recharts";
 import type { DashboardKpi } from "../../api";
 import { int, money, moneyCompact, pct } from "./helpers";
@@ -105,21 +104,15 @@ export function RevenueBridge({ kpi }: { kpi: DashboardKpi }) {
         </div>
       </div>
 
-      {/* Compact Recharts magnitude bar comparison with direct data labels */}
+      {/* Compact Recharts magnitude bar comparison with direct data labels (no Y-axis scale) */}
       <div className="h-[175px] w-full min-w-0 px-3 pt-2 sm:px-5">
         <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-          <BarChart data={barData} margin={{ top: 24, right: 12, left: 2, bottom: 0 }}>
+          <BarChart data={barData} margin={{ top: 26, right: 12, left: 12, bottom: 0 }}>
             <XAxis
               dataKey="name"
               axisLine={false}
               tickLine={false}
               tick={{ fontSize: 11.5, fill: "var(--muted)" }}
-            />
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-              width={52}
-              tickFormatter={(v: number) => moneyCompact(v)}
             />
             <Tooltip
               cursor={{ fill: "var(--surface-subtle)", fillOpacity: 0.6 }}

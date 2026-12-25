@@ -6,7 +6,7 @@ import logging
 import time
 from uuid import uuid4
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
@@ -91,13 +91,38 @@ def health():
     )
 
 
+def _parse_str_list(values: list[str] | None) -> list[str]:
+    if not values:
+        return []
+    items: list[str] = []
+    for raw in values:
+        for part in raw.split(","):
+            cleaned = part.strip()
+            if cleaned:
+                items.append(cleaned)
+    return sorted(set(items))
+
+
+def _parse_int_list(values: list[str] | None) -> list[int]:
+    parsed: list[int] = []
+    for token in _parse_str_list(values):
+        try:
+            parsed.append(int(token))
+        except ValueError:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Invalid year filter value: {token!r}.",
+            )
+    return sorted(set(parsed))
+
+
 @app.get("/metrics")
 def get_metrics(
     http_request: Request,
-    year: int | None = None,
-    segment: str | None = None,
-    region: str | None = None,
-    category: str | None = None,
+    year: list[str] | None = Query(default=None),
+    segment: list[str] | None = Query(default=None),
+    region: list[str] | None = Query(default=None),
+    category: list[str] | None = Query(default=None),
 ):
     allowed, retry_after = metrics_rate_limiter.allow(_client_ip(http_request))
     if not allowed:
@@ -107,20 +132,26 @@ def get_metrics(
             headers={"Retry-After": str(retry_after)},
         )
 
-    clean_segment = segment.strip() if segment and segment.strip() else None
-    clean_region = region.strip() if region and region.strip() else None
-    clean_category = category.strip() if category and category.strip() else None
-    cache_key = f"metrics|{year or ''}|{clean_segment or ''}|{clean_region or ''}|{clean_category or ''}"
+    clean_years = _parse_int_list(year)
+    clean_segments = _parse_str_list(segment)
+    clean_regions = _parse_str_list(region)
+    clean_categories = _parse_str_list(category)
+    cache_key = (
+        f"metrics|{','.join(map(str, clean_years))}"
+        f"|{','.join(clean_segments)}"
+        f"|{','.join(clean_regions)}"
+        f"|{','.join(clean_categories)}"
+    )
     cached = metrics_cache.get(cache_key)
     if cached is not None:
         return cached
 
     try:
         payload = fetch_dashboard_metrics(
-            year=year,
-            segment=clean_segment,
-            region=clean_region,
-            category=clean_category,
+            years=clean_years or None,
+            segments=clean_segments or None,
+            regions=clean_regions or None,
+            categories=clean_categories or None,
         )
     except Exception:
         logger.exception("Failed to fetch dashboard metrics")

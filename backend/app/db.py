@@ -158,17 +158,23 @@ def _rows_from_cursor(cursor) -> list[dict]:
 
 def fetch_dashboard_metrics(
     *,
-    year: int | None = None,
-    segment: str | None = None,
-    region: str | None = None,
-    category: str | None = None,
+    years: list[int] | None = None,
+    segments: list[str] | None = None,
+    regions: list[str] | None = None,
+    categories: list[str] | None = None,
 ) -> dict:
     """Fetch live semantic KPIs and chart series from Supabase Postgres.
 
     When unfiltered, reads directly from the dbt `metrics.*` views.
-    When filtered, applies strictly parameterized filters over `core.*` using
-    the exact same business definition: total_revenue = Completed orders ONLY.
+    When filtered, applies strictly parameterized `= ANY(%s)` array filters over
+    `core.*` using the exact same business definition:
+    total_revenue = Completed orders ONLY.
     """
+    clean_years = sorted(set(years)) if years else []
+    clean_segments = sorted(set(s for s in segments if s)) if segments else []
+    clean_regions = sorted(set(r for r in regions if r)) if regions else []
+    clean_categories = sorted(set(c for c in categories if c)) if categories else []
+
     con = _connect_readonly(timeout_seconds=5.0)
     try:
         with con.cursor() as cur:
@@ -226,7 +232,12 @@ def fetch_dashboard_metrics(
             profile_row["peak_day_date"] = _normalize_value(peak_global[0]) if peak_global else None
             profile_row["peak_day_orders"] = _normalize_value(peak_global[1]) if peak_global else 0
 
-            unfiltered = year is None and not segment and not region and not category
+            unfiltered = (
+                not clean_years
+                and not clean_segments
+                and not clean_regions
+                and not clean_categories
+            )
             if unfiltered:
                 cur.execute("SELECT * FROM metrics.kpi_summary")
                 kpi_rows = _rows_from_cursor(cur)
@@ -288,46 +299,46 @@ def fetch_dashboard_metrics(
                 slice_peak_day_date = profile_row["peak_day_date"]
                 slice_peak_day_orders = profile_row["peak_day_orders"]
             else:
-                # Build parameterized predicates for filtered views
+                # Build parameterized predicates for multi-select filtered views
                 cust_conds: list[str] = []
                 cust_params: list[object] = []
-                if segment:
-                    cust_conds.append("c.segment = %s")
-                    cust_params.append(segment)
-                if region:
-                    cust_conds.append("c.region = %s")
-                    cust_params.append(region)
+                if clean_segments:
+                    cust_conds.append("c.segment = ANY(%s)")
+                    cust_params.append(clean_segments)
+                if clean_regions:
+                    cust_conds.append("c.region = ANY(%s)")
+                    cust_params.append(clean_regions)
 
                 order_conds = list(cust_conds)
                 order_params = list(cust_params)
-                if year is not None:
-                    order_conds.append("EXTRACT(YEAR FROM o.order_date)::int = %s")
-                    order_params.append(year)
-                if category:
+                if clean_years:
+                    order_conds.append("EXTRACT(YEAR FROM o.order_date)::int = ANY(%s)")
+                    order_params.append(clean_years)
+                if clean_categories:
                     order_conds.append(
                         "EXISTS ("
                         "SELECT 1 FROM core.fct_order_items fi_cat "
                         "JOIN core.dim_products p_cat ON fi_cat.product_id = p_cat.product_id "
-                        "WHERE fi_cat.order_id = o.order_id AND p_cat.category = %s"
+                        "WHERE fi_cat.order_id = o.order_id AND p_cat.category = ANY(%s)"
                         ")"
                     )
-                    order_params.append(category)
+                    order_params.append(clean_categories)
 
                 item_conds = list(cust_conds)
                 item_params = list(cust_params)
-                if year is not None:
-                    item_conds.append("EXTRACT(YEAR FROM i.order_date)::int = %s")
-                    item_params.append(year)
-                if category:
-                    item_conds.append("p.category = %s")
-                    item_params.append(category)
+                if clean_years:
+                    item_conds.append("EXTRACT(YEAR FROM i.order_date)::int = ANY(%s)")
+                    item_params.append(clean_years)
+                if clean_categories:
+                    item_conds.append("p.category = ANY(%s)")
+                    item_params.append(clean_categories)
 
                 cust_where = f"WHERE {' AND '.join(cust_conds)}" if cust_conds else ""
                 order_where = f"WHERE {' AND '.join(order_conds)}" if order_conds else ""
                 item_where = f"WHERE {' AND '.join(item_conds)}" if item_conds else ""
 
-                # KPI summary (when category is filtered, revenue/units reflect matching category items)
-                if category:
+                # KPI summary (when categories are filtered, revenue/units reflect matching category items)
+                if clean_categories:
                     cur.execute(
                         f"""
                         WITH filtered_items AS (
@@ -438,7 +449,7 @@ def fetch_dashboard_metrics(
                 kpi = kpi_rows[0] if kpi_rows else {}
 
                 # Monthly series
-                if category:
+                if clean_categories:
                     cur.execute(
                         f"""
                         WITH filtered_items AS (
@@ -514,12 +525,12 @@ def fetch_dashboard_metrics(
                     )
                 monthly = _rows_from_cursor(cur)
 
-                # Category breakdown (filter by year/segment/region so category click stays contextual)
+                # Category breakdown (filter by year/segment/region so category multi-select stays contextual)
                 cat_conds = list(cust_conds)
                 cat_params = list(cust_params)
-                if year is not None:
-                    cat_conds.append("EXTRACT(YEAR FROM i.order_date)::int = %s")
-                    cat_params.append(year)
+                if clean_years:
+                    cat_conds.append("EXTRACT(YEAR FROM i.order_date)::int = ANY(%s)")
+                    cat_params.append(clean_years)
                 cat_where = f"WHERE {' AND '.join(cat_conds)}" if cat_conds else ""
                 cur.execute(
                     f"""
@@ -553,20 +564,20 @@ def fetch_dashboard_metrics(
                 )
                 by_category = _rows_from_cursor(cur)
 
-                # Segment x Region heatmap (keep full matrix for current year + category so clicking cells works naturally)
+                # Segment x Region heatmap (keep full matrix for current years + categories so clicking cells works naturally)
                 sr_conds: list[str] = []
                 sr_params: list[object] = []
-                if year is not None:
-                    sr_conds.append("EXTRACT(YEAR FROM o.order_date)::int = %s")
-                    sr_params.append(year)
-                if category:
-                    sr_where_items = f"AND p.category = %s"
-                    sr_item_params: list[object] = [category]
+                if clean_years:
+                    sr_conds.append("EXTRACT(YEAR FROM o.order_date)::int = ANY(%s)")
+                    sr_params.append(clean_years)
+                if clean_categories:
+                    sr_where_items = "AND p.category = ANY(%s)"
+                    sr_item_params: list[object] = [clean_categories]
                 else:
                     sr_where_items = ""
                     sr_item_params = []
 
-                if category:
+                if clean_categories:
                     cur.execute(
                         f"""
                         WITH customer_counts AS (
@@ -734,10 +745,10 @@ def fetch_dashboard_metrics(
                 "by_product": by_product,
                 "data_profile": profile_row,
                 "filters": {
-                    "year": year,
-                    "segment": segment,
-                    "region": region,
-                    "category": category,
+                    "years": clean_years,
+                    "segments": clean_segments,
+                    "regions": clean_regions,
+                    "categories": clean_categories,
                 },
                 "options": {
                     "years": available_years,

@@ -35,7 +35,7 @@ export function DataSchemaPage({
         ["order_id", "Unique identifier for an order. Multiple line items share the same order_id."],
         ["order_date", "Date the order was placed. Used for all trend, year, and month filters."],
         ["order_status", "Current status: Processing, Completed, Cancelled, or Returned."],
-        ["is_completed_order", "True when order_status is Completed — default filter for revenue and AOV."],
+        ["is_completed_order", "True when order_status is Completed (default filter for revenue and AOV)."],
       ],
     },
     {

@@ -1,4 +1,4 @@
-import { Menu, Moon, Sun, Trash2 } from "lucide-react";
+import { Menu, Moon, Sun, Trash2, Workflow } from "lucide-react";
 
 export type AppPage = "dashboard" | "chat";
 
@@ -7,6 +7,7 @@ export function Header({
   onToggleTheme,
   activePage,
   onOpenMobileMenu,
+  onOpenArchitecture,
   hasMessages,
   onClear,
 }: {
@@ -14,6 +15,7 @@ export function Header({
   onToggleTheme: () => void;
   activePage: AppPage;
   onOpenMobileMenu: () => void;
+  onOpenArchitecture: () => void;
   hasMessages: boolean;
   onClear: () => void;
 }) {
@@ -30,11 +32,21 @@ export function Header({
         </button>
 
         <h1 className="truncate text-[15px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
-          {activePage === "dashboard" ? "Dashboard" : "Ask the data"}
+          {activePage === "dashboard" ? "Order Dashboard" : "Ask the data"}
         </h1>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
+        <button
+          type="button"
+          onClick={onOpenArchitecture}
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+          title="View data pipeline architecture"
+        >
+          <Workflow className="h-3.5 w-3.5" />
+          <span className="hidden sm:inline">Architecture</span>
+        </button>
+
         {activePage === "chat" && hasMessages && (
           <button
             type="button"
@@ -46,6 +58,7 @@ export function Header({
             <span className="hidden sm:inline">Clear</span>
           </button>
         )}
+
         <button
           type="button"
           onClick={onToggleTheme}

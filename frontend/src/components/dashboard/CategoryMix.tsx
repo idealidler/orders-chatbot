@@ -13,12 +13,14 @@ function categoryIcon(category: string) {
 
 export function CategoryMix({
   rows,
-  selectedCategory,
-  onSelectCategory,
+  selectedCategories,
+  onToggleCategory,
+  onClearCategories,
 }: {
   rows: CategoryMetric[];
-  selectedCategory: string | null;
-  onSelectCategory: (category: string) => void;
+  selectedCategories: string[];
+  onToggleCategory: (category: string) => void;
+  onClearCategories: () => void;
 }) {
   const [mode, setMode] = useState<MixMode>("revenue");
 
@@ -118,14 +120,14 @@ export function CategoryMix({
             const widthPct = maxShare > 0 ? (activeShare / maxShare) * 100 : 0;
             const avgUnit = units > 0 ? rev / units : null;
             const realization = gross > 0 ? (rev / gross) * 100 : null;
-            const isSelected = selectedCategory === row.category;
-            const isDimmed = Boolean(selectedCategory && !isSelected);
+            const isSelected = selectedCategories.includes(row.category);
+            const isDimmed = selectedCategories.length > 0 && !isSelected;
 
             return (
               <button
                 key={row.category}
                 type="button"
-                onClick={() => onSelectCategory(row.category)}
+                onClick={() => onToggleCategory(row.category)}
                 aria-pressed={isSelected}
                 className={`group block w-full rounded-xl border p-3 text-left transition ${
                   isSelected
@@ -184,10 +186,10 @@ export function CategoryMix({
             <strong className="font-medium text-[var(--ink)]">{leadUnits.category}</strong> leads units (
             {pct(totals.units > 0 ? (Number(leadUnits.units_sold) / totals.units) * 100 : 0)}).
           </span>
-          {selectedCategory && (
+          {selectedCategories.length > 0 && (
             <button
               type="button"
-              onClick={() => onSelectCategory(selectedCategory)}
+              onClick={onClearCategories}
               className="shrink-0 font-medium text-[var(--accent-ink)] hover:underline"
             >
               Clear
