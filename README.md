@@ -102,4 +102,4 @@ npm run dev
 
 - **Frontend (Vercel):** set build-time env var `VITE_API_BASE=https://<your-render-service>.onrender.com`.
 - **Backend (Render):** uses `render.yaml`. Set `OPENAI_API_KEY`, `SUPABASE_DB_URL`, and `CORS_ORIGINS`. Verify readiness at `GET /health`.
-- **Daily pipeline (GitHub Actions):** set repo secret `SUPABASE_DB_URL`. `.github/workflows/daily_ingest.yml` runs daily at 13:00 UTC.
+- **Daily pipeline (GitHub Actions):** set repo secret `SUPABASE_DB_URL`. `.github/workflows/daily_ingest.yml` runs daily at 13:23 UTC.
