@@ -85,14 +85,38 @@ html.dark {
   --card-shadow: none;
 }
 
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-  background-color: var(--canvas);
-  color: var(--ink);
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button,
+  textarea,
+  select,
+  input {
+    font: inherit;
+  }
+
+  button:focus-visible,
+  input:focus-visible,
+  [tabindex="0"]:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  select:focus,
+  select:focus-visible,
+  textarea:focus,
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }
 
 .font-mono-sql {
@@ -108,28 +132,6 @@ body,
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   box-shadow: var(--card-shadow);
-}
-
-button,
-textarea,
-select,
-input {
-  font: inherit;
-}
-
-button:focus-visible,
-input:focus-visible,
-[tabindex="0"]:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-select:focus,
-select:focus-visible,
-textarea:focus,
-textarea:focus-visible {
-  outline: none;
-  box-shadow: none;
 }
 
 /* Clean Recharts text polish */

@@ -18,21 +18,11 @@ import { useConversation } from "./hooks/useConversation";
 import { useTheme } from "./hooks/useTheme";
 import type { DrawerTab } from "./types";
 
-const ARCH_MODAL_DISMISSED_KEY = "orders-arch-modal-dismissed";
-
 function getInitialPage(): AppPage {
   if (typeof window !== "undefined" && window.location.hash === "#chat") {
     return "chat";
   }
   return "dashboard";
-}
-
-function getInitialArchOpen(): boolean {
-  try {
-    return window.localStorage.getItem(ARCH_MODAL_DISMISSED_KEY) !== "1";
-  } catch {
-    return true;
-  }
 }
 
 function App() {
@@ -50,7 +40,7 @@ function App() {
   const [question, setQuestion] = useState("");
   const [activePage, setActivePage] = useState<AppPage>(getInitialPage);
   const [activeDrawer, setActiveDrawer] = useState<DrawerTab | null>(null);
-  const [archModalOpen, setArchModalOpen] = useState<boolean>(getInitialArchOpen);
+  const [archModalOpen, setArchModalOpen] = useState(false);
   const [dataProfile, setDataProfile] = useState<DataProfile | null>(null);
   const [lastIngestedAt, setLastIngestedAt] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -98,15 +88,6 @@ function App() {
       el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
     });
   }, [messages, loading, activePage]);
-
-  function handleCloseArchModal() {
-    setArchModalOpen(false);
-    try {
-      window.localStorage.setItem(ARCH_MODAL_DISMISSED_KEY, "1");
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   function handleSubmit() {
     const value = question;
@@ -232,7 +213,7 @@ function App() {
 
       <ArchitectureModal
         open={archModalOpen}
-        onClose={handleCloseArchModal}
+        onClose={() => setArchModalOpen(false)}
         onOpenSchema={() => setActiveDrawer("data")}
       />
     </div>

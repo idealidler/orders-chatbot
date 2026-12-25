@@ -49,7 +49,7 @@ export function MonthlyTrendSection({
 }) {
   const [metric, setMetric] = useState<TrendMetricKey>("total_revenue");
   const [chartKind, setChartKind] = useState<ChartKind>("area");
-  const [showGross, setShowGross] = useState(true);
+  const [showGross, setShowGross] = useState(false);
   const [focusScale, setFocusScale] = useState(false);
   const primaryGradId = useId();
   const grossGradId = useId();
