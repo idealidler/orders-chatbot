@@ -10,10 +10,6 @@ orders_chatbot/logs/
 orders_chatbot/.user.yml
 logs/
 
-# DuckDB database files
-*.duckdb
-*.duckdb.wal
-
 # macOS
 .DS_Store
 

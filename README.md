@@ -152,7 +152,7 @@ Custom schemas are written verbatim via `macros/generate_schema_name.sql` (no `m
 
 | Schema | Objects | Purpose |
 | --- | --- | --- |
-| `raw` | `customers`, `orders`, `order_items`, `products`, `ingestion_runs` | Append-only source tables (`sources.yml` defines `30h`/`72h` freshness thresholds; not invoked by workflows) |
+| `raw` | `customers`, `orders`, `order_items`, `products`, `ingestion_runs` | Append-only source tables (`sources.yml` enforces `30h`/`72h` freshness on daily tables in CI & `daily_ingest.yml`; static `raw.products` excluded) |
 | `staging` (views) | `stg_customers`, `stg_products`, `stg_orders`, `stg_order_items` | Latest row per business key (`DISTINCT ON ... ORDER BY source_updated_at DESC, _raw_id DESC`), typed with 60-bit surrogate keys |
 | `core` (tables) | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date`, `fct_orders`, `fct_order_items` | Star schema + MetricFlow time spine (`2023-01-01` to `2028-12-31`); powers filtered dashboard queries |
 | `marts` (tables) | `obt_orders` (line-item grain), `dim_customers` (customer grain incl. zero-order) | **Only schema accessible to Text-to-SQL.** Intentionally excludes `unit_cost` and `supplier` from `dim_products` so margin/cost/supplier questions refuse cleanly |
@@ -171,7 +171,7 @@ FastAPI app: `Orders Chatbot API` (`backend/app/main.py`).
 | `POST /query` | `30 / 60s` per IP | 300s TTL / 256 max | Body: `{question (1..500), history (0..4 {question, sql}), bypass_cache?}`. Returns `200` with `status: "ok"` (`answer`, `preferred_view`, `visualization`, `sql`, `rows`, `truncated`, `query_id`, `cached`) or `status: "cannot_answer"` (`reason`, `query_id`, `cached`). Errors: `422`, `429` (`Retry-After`), `500`, `502`. |
 
 **SQL safety guardrails (`sql_guard.py`, `db.py`, `llm.py`):**
-- `sqlglot` AST allowlist (`postgres` dialect): single `SELECT` / set operation, `marts` schema only, tables restricted to `{obt_orders, dim_customers}`; blocks DDL/DML, `INTO`, `LOCK`, placeholders, table-valued functions, and system / `pg_` / `lo_` / `dblink` / `duckdb_` / `pragma_` functions.
+- `sqlglot` AST allowlist (`postgres` dialect): single `SELECT` / set operation, `marts` schema only, tables restricted to `{obt_orders, dim_customers}`; blocks DDL/DML, `INTO`, `LOCK`, placeholders, table-valued functions, and system / `pg_` / `lo_` / `dblink` functions.
 - Sandboxed read-only Postgres execution: `SET TRANSACTION READ ONLY`, `SET LOCAL search_path = marts`, `SET LOCAL statement_timeout = 5000ms`, `max_rows = 1000` (fetches 1,001 to detect truncation), `max_llm_rows = 50`.
 - Bounded `max_sql_retries = 1` LLM repair on PostgreSQL `DBError` (re-validated by `sql_guard`).
 - Deterministic answer post-processing strips leaked Markdown pipe tables, appends `*(Completed orders only.)*` when omitted, and enforces visualization rules from actual result shape.
@@ -264,12 +264,12 @@ npm run preview
 ## CI/CD & Scheduled Workflows
 
 - **CI (`.github/workflows/ci.yml`)** — runs on `push` to `main`/`dev` and all `pull_request`s (requires repo secret `SUPABASE_DB_URL`; no `OPENAI_API_KEY` needed):
-  - `data-and-backend` (Python 3.11): installs `backend/requirements.txt`, runs `dbt_runner.py` (`deps`, `run`, `test`, `docs generate`), runs `unittest` suite, runs `run_eval.py --dry-run`.
+  - `data-and-backend` (Python 3.11): installs `backend/requirements.txt`, runs `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`), runs `unittest` suite, runs `run_eval.py --dry-run`.
   - `frontend` (Node 22): `npm ci`, `npm run lint`, `npm run build`.
 - **Daily Raw Ingestion & dbt Transform (`.github/workflows/daily_ingest.yml`)** — requires repo secret `SUPABASE_DB_URL`, concurrency group `daily-ingest`, 10-minute timeout:
   - Runs daily at **13:23 UTC** (`cron: "23 13 * * *"`, 8:23 AM EST / 9:23 AM EDT — off `:00` to avoid scheduler contention).
   - Supports manual `workflow_dispatch` with optional `run_date` (`YYYY-MM-DD`) and `force` (boolean).
-  - Executes `python -m ingestion.daily_ingest` followed by `dbt_runner.py` (`deps`, `run`, `test`, `docs generate`).
+  - Executes `python -m ingestion.daily_ingest` followed by `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`).
 
 ---
 

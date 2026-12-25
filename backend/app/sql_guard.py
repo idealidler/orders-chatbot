@@ -48,8 +48,6 @@ BLOCKED_FUNCTION_PREFIXES: tuple[str, ...] = (
     "pg_",
     "lo_",
     "dblink",
-    "duckdb_",
-    "pragma_",
 )
 
 _CODE_FENCE_RE = re.compile(

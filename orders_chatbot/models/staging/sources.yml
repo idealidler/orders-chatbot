@@ -17,3 +17,5 @@ sources:
         description: Append-only order line items linked to raw.products via product_id.
       - name: products
         description: Append-only product catalog master data (product_name, category, list_price, unit_cost, supplier).
+        # Static master data; not appended by daily_ingest.py, so exclude from daily freshness checks.
+        freshness: null

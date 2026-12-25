@@ -58,11 +58,12 @@ jobs:
           fi
           python -m ingestion.daily_ingest "${args[@]}"
 
-      - name: Run dbt models, tests, and docs on Supabase Postgres
+      - name: Check dbt source freshness, run models, tests, and docs on Supabase Postgres
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
           python orders_chatbot/dbt_runner.py deps
+          python orders_chatbot/dbt_runner.py source freshness --target prod
           python orders_chatbot/dbt_runner.py run --target prod
           python orders_chatbot/dbt_runner.py test --target prod
           python orders_chatbot/dbt_runner.py docs generate --target prod
