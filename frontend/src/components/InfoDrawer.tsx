@@ -1,16 +1,19 @@
 import { useEffect } from "react";
+import { X } from "lucide-react";
+import type { DataProfile } from "../api";
 import type { DrawerTab } from "../types";
 import { DataSchemaPage } from "./DataSchemaPage";
-import { CloseIcon } from "./icons";
 import { MethodologyPage } from "./MethodologyPage";
 
 export function InfoDrawer({
   activeTab,
+  dataProfile,
   onSelectTab,
   onClose,
   onRunExample,
 }: {
   activeTab: DrawerTab | null;
+  dataProfile?: DataProfile | null;
   onSelectTab: (tab: DrawerTab) => void;
   onClose: () => void;
   onRunExample: (question: string) => void;
@@ -27,41 +30,42 @@ export function InfoDrawer({
   if (!activeTab) return null;
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" role="dialog" aria-modal="true" aria-label="Reference panel">
+    <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Reference panel">
       <div
-        className="fixed inset-0 bg-black/25 backdrop-blur-[1px] transition-opacity dark:bg-black/50"
+        className="fixed inset-0 bg-black/35 backdrop-blur-[1px] transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
-      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-xl">
-        <div className="flex h-13 shrink-0 items-center justify-between border-b border-[var(--border)] px-4">
-          <div className="flex items-center gap-1 rounded-lg bg-[var(--surface-subtle)] p-0.5">
+      <aside className="relative z-10 flex h-full w-full max-w-xl flex-col border-l border-[var(--border)] bg-[var(--surface)] shadow-2xl">
+        <div className="flex h-14 shrink-0 items-center justify-between border-b border-[var(--border)] px-5">
+          <div className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5 text-xs">
             <DrawerTabButton active={activeTab === "data"} onClick={() => onSelectTab("data")}>
               Data & schema
             </DrawerTabButton>
             <DrawerTabButton active={activeTab === "methodology"} onClick={() => onSelectTab("methodology")}>
-              How it works
+              Methodology
             </DrawerTabButton>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close reference panel"
-            className="flex h-8 w-8 items-center justify-center rounded-md text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
+            aria-label="Close panel"
+            className="flex h-8 w-8 items-center justify-center rounded-lg text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
-            <CloseIcon width={16} height={16} />
+            <X className="h-4 w-4" />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto px-5 py-6">
+        <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-6">
           {activeTab === "data" ? (
             <DataSchemaPage
+              dataProfile={dataProfile}
               onSelectExample={(q) => {
                 onClose();
                 onRunExample(q);
               }}
             />
           ) : (
-            <MethodologyPage />
+            <MethodologyPage dataProfile={dataProfile} />
           )}
         </div>
       </aside>
@@ -82,7 +86,7 @@ function DrawerTabButton({
     <button
       type="button"
       onClick={onClick}
-      className={`rounded-md px-3 py-1 text-xs font-medium transition ${
+      className={`h-full rounded-md px-3 font-medium transition ${
         active
           ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
           : "text-[var(--muted)] hover:text-[var(--ink)]"

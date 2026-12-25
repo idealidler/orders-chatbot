@@ -1,0 +1,165 @@
+version: 2
+
+semantic_models:
+  - name: orders_semantic
+    description: Order-grain semantic model backed by core.fct_orders.
+    model: ref('fct_orders')
+    defaults:
+      agg_time_dimension: order_date
+    entities:
+      - name: order_key
+        type: primary
+        expr: order_id
+      - name: customer_key
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: order_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_status
+        type: categorical
+      - name: is_completed_order
+        type: categorical
+    measures:
+      - name: order_revenue_sum
+        agg: sum
+        expr: order_total_amount
+      - name: order_count
+        agg: count
+        expr: order_id
+
+  - name: order_items_semantic
+    description: Line-item grain semantic model backed by core.fct_order_items.
+    model: ref('fct_order_items')
+    defaults:
+      agg_time_dimension: order_date
+    entities:
+      - name: order_item_key
+        type: primary
+        expr: order_item_sk
+      - name: order_key
+        type: foreign
+        expr: order_id
+      - name: product_key
+        type: foreign
+        expr: product_id
+      - name: customer_key
+        type: foreign
+        expr: customer_id
+    dimensions:
+      - name: order_date
+        type: time
+        type_params:
+          time_granularity: day
+      - name: order_status
+        type: categorical
+    measures:
+      - name: line_item_units
+        agg: sum
+        expr: quantity
+      - name: line_item_revenue_sum
+        agg: sum
+        expr: line_item_revenue
+
+  - name: customers_semantic
+    description: Customer dimension semantic model backed by core.dim_customers.
+    model: ref('core_dim_customers')
+    defaults:
+      agg_time_dimension: signup_date
+    entities:
+      - name: customer_key
+        type: primary
+        expr: customer_id
+    dimensions:
+      - name: segment
+        type: categorical
+      - name: region
+        type: categorical
+      - name: signup_date
+        type: time
+        type_params:
+          time_granularity: day
+    measures:
+      - name: registered_customer_count
+        agg: count
+        expr: customer_id
+
+metrics:
+  - name: total_revenue
+    label: Total Revenue
+    description: Official business revenue definition — SUM(order_total_amount) for Completed orders ONLY.
+    type: simple
+    type_params:
+      measure: order_revenue_sum
+    filter: |
+      {{ Dimension('order_key__is_completed_order') }} = true
+
+  - name: gross_revenue
+    label: Gross Revenue
+    description: Total order value across ALL order statuses (Completed, Processing, Cancelled, Returned).
+    type: simple
+    type_params:
+      measure: order_revenue_sum
+
+  - name: total_orders
+    label: Total Orders
+    description: Distinct count of all orders across all statuses.
+    type: simple
+    type_params:
+      measure: order_count
+
+  - name: completed_orders
+    label: Completed Orders
+    description: Distinct count of orders with status = 'Completed'.
+    type: simple
+    type_params:
+      measure: order_count
+    filter: |
+      {{ Dimension('order_key__is_completed_order') }} = true
+
+  - name: cancelled_or_returned_orders
+    label: Cancelled or Returned Orders
+    description: Distinct count of orders with status in ('Cancelled', 'Returned').
+    type: simple
+    type_params:
+      measure: order_count
+    filter: |
+      {{ Dimension('order_key__order_status') }} IN ('Cancelled', 'Returned')
+
+  - name: average_order_value
+    label: Average Order Value (AOV)
+    description: Completed order revenue divided by completed order count.
+    type: derived
+    type_params:
+      expr: total_revenue / NULLIF(completed_orders, 0)
+      metrics:
+        - name: total_revenue
+        - name: completed_orders
+
+  - name: cancel_return_rate
+    label: Cancel / Return Rate (%)
+    description: Percentage of total orders that were Cancelled or Returned.
+    type: derived
+    type_params:
+      expr: (cancelled_or_returned_orders * 100.0) / NULLIF(total_orders, 0)
+      metrics:
+        - name: cancelled_or_returned_orders
+        - name: total_orders
+
+  - name: units_sold
+    label: Units Sold
+    description: Total quantity sold across Completed orders.
+    type: simple
+    type_params:
+      measure: line_item_units
+    filter: |
+      {{ Dimension('order_key__order_status') }} = 'Completed'
+
+  - name: total_customers
+    label: Total Registered Customers
+    description: Total count of registered customers including customers with zero orders.
+    type: simple
+    type_params:
+      measure: registered_customer_count

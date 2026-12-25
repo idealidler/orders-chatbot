@@ -253,13 +253,26 @@ class TestApiEndpoints(unittest.TestCase):
         )
         telemetry._initialized_path = None
         main.rate_limiter.reset()
+        main.metrics_rate_limiter.reset()
         main.query_cache.clear()
+        main.metrics_cache.clear()
         self.client = TestClient(main.app)
 
     def tearDown(self):
         telemetry.settings = self._orig_settings
         telemetry._initialized_path = None
         self._tmpdir.cleanup()
+
+    def test_metrics_caching_by_filter_key(self):
+        fake = {"kpi": {"total_revenue": 100}, "monthly": [], "by_category": [], "by_segment_region": []}
+        with patch.object(main, "fetch_dashboard_metrics", return_value=fake) as mock_fetch:
+            r1 = self.client.get("/metrics")
+            r2 = self.client.get("/metrics")
+            r3 = self.client.get("/metrics?year=2025")
+        self.assertEqual(r1.status_code, 200)
+        self.assertEqual(r2.status_code, 200)
+        self.assertEqual(r3.status_code, 200)
+        self.assertEqual(mock_fetch.call_count, 2)
 
     def test_health_ok(self):
         response = self.client.get("/health")

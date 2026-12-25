@@ -125,3 +125,148 @@ export async function askQuestion(
 
   return normalizeQueryResponse(await res.json());
 }
+
+export type DashboardFilters = {
+  year?: number | null;
+  segment?: string | null;
+  region?: string | null;
+  category?: string | null;
+};
+
+export type DashboardKpi = {
+  total_revenue: number;
+  gross_revenue: number;
+  returned_revenue: number;
+  cancelled_revenue: number;
+  processing_revenue?: number;
+  total_orders: number;
+  completed_orders: number;
+  cancelled_orders: number;
+  returned_orders: number;
+  processing_orders: number;
+  average_order_value: number | null;
+  cancel_return_rate_pct: number | null;
+  units_sold: number;
+  total_customers: number;
+  active_customers: number;
+  zero_order_customers: number;
+  min_order_date: string | null;
+  max_order_date: string | null;
+};
+
+export type MonthlyMetric = {
+  order_month: string;
+  total_revenue: number;
+  gross_revenue: number;
+  total_orders: number;
+  completed_orders: number;
+  cancelled_orders: number;
+  returned_orders: number;
+  processing_orders: number;
+  average_order_value: number | null;
+  cancel_return_rate_pct: number | null;
+};
+
+export type CategoryMetric = {
+  category: string;
+  total_revenue: number;
+  gross_revenue: number;
+  completed_orders: number;
+  units_sold: number;
+  revenue_share_pct: number | null;
+};
+
+export type SegmentRegionMetric = {
+  segment: string;
+  region: string;
+  total_revenue: number;
+  gross_revenue: number;
+  total_orders: number;
+  completed_orders: number;
+  average_order_value: number | null;
+  total_customers: number;
+  active_customers: number;
+};
+
+export type ProductMetric = {
+  product_name: string;
+  category: string;
+  list_price: number;
+  total_revenue: number;
+  gross_revenue: number;
+  returned_revenue: number;
+  cancelled_revenue: number;
+  completed_orders: number;
+  units_sold: number;
+  revenue_share_pct: number | null;
+  unit_share_pct: number | null;
+};
+
+export type DataProfile = {
+  total_line_items: number;
+  total_orders: number;
+  total_customers: number;
+  total_products: number;
+  zero_order_customers: number;
+  min_order_date: string | null;
+  max_order_date: string | null;
+  peak_day_date: string | null;
+  peak_day_orders: number;
+  slice_peak_day_date: string | null;
+  slice_peak_day_orders: number;
+};
+
+export type DashboardMetrics = {
+  kpi: DashboardKpi;
+  monthly: MonthlyMetric[];
+  by_category: CategoryMetric[];
+  by_segment_region: SegmentRegionMetric[];
+  by_product?: ProductMetric[];
+  data_profile?: DataProfile;
+  filters: {
+    year: number | null;
+    segment: string | null;
+    region: string | null;
+    category: string | null;
+  };
+  options: {
+    years: number[];
+    segments: string[];
+    regions: string[];
+    categories: string[];
+  };
+  last_ingested_at: string | null;
+  definition_note: string;
+};
+
+export async function fetchDashboardMetrics(
+  filters: DashboardFilters = {},
+  signal?: AbortSignal,
+): Promise<DashboardMetrics> {
+  if (!API_BASE) {
+    throw new QueryError("Backend URL is not configured. Set VITE_API_BASE and redeploy.");
+  }
+
+  const params = new URLSearchParams();
+  if (filters.year) params.set("year", String(filters.year));
+  if (filters.segment) params.set("segment", filters.segment);
+  if (filters.region) params.set("region", filters.region);
+  if (filters.category) params.set("category", filters.category);
+
+  const qs = params.toString();
+  const endpoint = `${API_BASE}/metrics${qs ? `?${qs}` : ""}`;
+  let res: Response;
+  try {
+    res = await fetch(endpoint, { signal });
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") throw error;
+    throw describeRequestFailure(endpoint, error);
+  }
+
+  if (!res.ok) {
+    const body = await res.json().catch(() => null);
+    throw new QueryError(body?.detail ?? "Could not load live metrics.", { statusCode: res.status });
+  }
+
+  return (await res.json()) as DashboardMetrics;
+}

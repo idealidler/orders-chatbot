@@ -12,7 +12,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, field_validator
 
 from .config import settings
-from .db import DBError, check_db_ready, run_query
+from .db import DBError, check_db_ready, fetch_dashboard_metrics, run_query
 from .guards import QueryCache, SlidingWindowRateLimiter
 from .llm import (
     MAX_HISTORY_TURNS,
@@ -33,9 +33,17 @@ rate_limiter = SlidingWindowRateLimiter(
     max_requests=settings.rate_limit_requests,
     window_seconds=settings.rate_limit_window_seconds,
 )
+metrics_rate_limiter = SlidingWindowRateLimiter(
+    max_requests=max(settings.rate_limit_requests * 4, 120),
+    window_seconds=settings.rate_limit_window_seconds,
+)
 query_cache = QueryCache(
     max_entries=settings.cache_max_entries,
     ttl_seconds=settings.cache_ttl_seconds,
+)
+metrics_cache = QueryCache(
+    max_entries=128,
+    ttl_seconds=45,
 )
 
 logger.info(
@@ -81,6 +89,48 @@ def health():
             "manifest": "ok" if manifest_ok else "error",
         },
     )
+
+
+@app.get("/metrics")
+def get_metrics(
+    http_request: Request,
+    year: int | None = None,
+    segment: str | None = None,
+    region: str | None = None,
+    category: str | None = None,
+):
+    allowed, retry_after = metrics_rate_limiter.allow(_client_ip(http_request))
+    if not allowed:
+        raise HTTPException(
+            status_code=429,
+            detail="Too many requests. Please wait a moment and try again.",
+            headers={"Retry-After": str(retry_after)},
+        )
+
+    clean_segment = segment.strip() if segment and segment.strip() else None
+    clean_region = region.strip() if region and region.strip() else None
+    clean_category = category.strip() if category and category.strip() else None
+    cache_key = f"metrics|{year or ''}|{clean_segment or ''}|{clean_region or ''}|{clean_category or ''}"
+    cached = metrics_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
+    try:
+        payload = fetch_dashboard_metrics(
+            year=year,
+            segment=clean_segment,
+            region=clean_region,
+            category=clean_category,
+        )
+    except Exception:
+        logger.exception("Failed to fetch dashboard metrics")
+        raise HTTPException(
+            status_code=500,
+            detail="Could not load live metrics from Supabase Postgres.",
+        )
+
+    metrics_cache.set(cache_key, payload)
+    return payload
 
 
 class HistoryTurn(BaseModel):

@@ -1,7 +1,7 @@
 import { useState } from "react";
+import { Check, Copy } from "lucide-react";
 import { formatColumnName, formatValue, pickMetricColumn } from "../utils/format";
 import { ChartEmptyState } from "./ChartEmptyState";
-import { CheckIcon, CopyIcon } from "./icons";
 
 export function KpiCard({ rows }: { rows?: unknown }) {
   const [copied, setCopied] = useState(false);
@@ -30,30 +30,29 @@ export function KpiCard({ rows }: { rows?: unknown }) {
 
   return (
     <section
-      className="group relative rounded-lg border border-[var(--border)] border-l-3 border-l-[var(--accent)] bg-[var(--surface-subtle)]/55 px-5 py-4"
+      className="group relative rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-5"
       aria-label={formatColumnName(primaryCol)}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-xs font-medium text-[var(--muted)]">{formatColumnName(primaryCol)}</p>
+        <p className="text-[13px] text-[var(--muted)]">{formatColumnName(primaryCol)}</p>
         <button
           type="button"
           onClick={copyPrimary}
           aria-label={copied ? "Copied value" : "Copy value"}
-          title={copied ? "Copied" : "Copy value"}
-          className="inline-flex h-6 w-6 items-center justify-center rounded text-[var(--muted)] opacity-0 transition hover:bg-[var(--surface)] hover:text-[var(--ink)] focus:opacity-100 group-hover:opacity-100"
+          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-[var(--muted)] opacity-0 transition hover:bg-[var(--surface)] hover:text-[var(--ink)] focus:opacity-100 group-hover:opacity-100"
         >
-          {copied ? <CheckIcon width={13} height={13} /> : <CopyIcon width={13} height={13} />}
+          {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
         </button>
       </div>
-      <p className="mt-1 text-3xl font-semibold tracking-tight tabular-nums text-[var(--ink)] sm:text-4xl">
+      <p className="mt-1 text-3xl font-semibold tracking-[-0.03em] tabular-nums text-[var(--ink)] sm:text-[36px]">
         {formattedPrimary}
       </p>
       {secondaryEntries.length > 0 && (
-        <dl className="mt-3.5 grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-[var(--border)] pt-3 sm:grid-cols-3">
+        <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2.5 border-t border-[var(--border)] pt-3 sm:grid-cols-3">
           {secondaryEntries.map(([col, val]) => (
             <div key={col} className="min-w-0">
-              <dt className="truncate text-[11px] text-[var(--muted)]">{formatColumnName(col)}</dt>
-              <dd className="mt-0.5 text-sm font-semibold tabular-nums text-[var(--ink)]">
+              <dt className="truncate text-[11.5px] text-[var(--muted)]">{formatColumnName(col)}</dt>
+              <dd className="mt-0.5 text-[13.5px] font-semibold tabular-nums text-[var(--ink)]">
                 {formatValue(val, col)}
               </dd>
             </div>

@@ -1,6 +1,17 @@
 version: 2
 
 models:
+  - name: dim_date
+    description: Daily date dimension and dbt MetricFlow time spine (2023-01-01 through 2028-12-31).
+    time_spine:
+      standard_granularity_column: date_day
+    columns:
+      - name: date_day
+        granularity: day
+        data_tests:
+          - unique
+          - not_null
+
   - name: core_dim_customers
     description: Customer dimension table (customer grain) stored as core.dim_customers.
     columns:

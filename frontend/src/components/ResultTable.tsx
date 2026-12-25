@@ -1,14 +1,12 @@
 import { useMemo, useState } from "react";
+import { ArrowDown, ArrowUp, ArrowUpDown, Download } from "lucide-react";
 import { formatColumnName, formatValue } from "../utils/format";
-import { DownloadIcon } from "./icons";
 
 const PAGE_SIZE = 10;
 
 function escapeCsvCell(value: unknown): string {
   const raw = value === null || value === undefined ? "" : String(value);
-  // Neutralize spreadsheet formula injection while preserving normal numbers.
-  const safe =
-    typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const safe = typeof value === "string" && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
@@ -28,9 +26,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
   const numericCols = useMemo(() => {
     const set = new Set<string>();
     for (const col of columns) {
-      if (rows.slice(0, 20).some((r) => typeof r[col] === "number")) {
-        set.add(col);
-      }
+      if (rows.slice(0, 20).some((r) => typeof r[col] === "number")) set.add(col);
     }
     return set;
   }, [columns, rows]);
@@ -43,7 +39,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
 
   if (rows.length === 0) {
     return (
-      <p className="rounded-lg border border-dashed border-[var(--border-strong)] px-4 py-4 text-xs text-[var(--muted)]">
+      <p className="rounded-xl border border-dashed border-[var(--border-strong)] px-4 py-4 text-xs text-[var(--muted)]">
         No matching records were found.
       </p>
     );
@@ -70,7 +66,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
-    link.download = "orders-results.csv";
+    link.download = "order-ledger-results.csv";
     link.click();
     URL.revokeObjectURL(url);
   }
@@ -85,49 +81,46 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
         <button
           type="button"
           onClick={exportCsv}
-          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)]"
         >
-          <DownloadIcon width={13} height={13} /> Export CSV
+          <Download className="h-3.5 w-3.5" /> Export CSV
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--surface)]">
-        <table className="min-w-full border-collapse text-xs sm:text-[13px]">
-          <thead className="sticky top-0 bg-[var(--surface-subtle)]">
+      <div className="overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)]">
+        <table className="min-w-full border-collapse text-[13px]">
+          <thead className="sticky top-0 bg-[var(--surface-muted)]">
             <tr>
               {columns.map((col) => {
                 const isNum = numericCols.has(col);
+                const isActive = sort?.column === col;
+                const Icon = !isActive ? ArrowUpDown : sort.direction === "asc" ? ArrowUp : ArrowDown;
                 return (
                   <th
                     key={col}
                     scope="col"
-                    className={`whitespace-nowrap border-b border-[var(--border)] px-3.5 py-2.5 font-semibold text-[var(--muted)] ${
+                    className={`whitespace-nowrap border-b border-[var(--border)] px-3.5 py-2.5 text-[11.5px] font-medium text-[var(--muted)] ${
                       isNum ? "text-right" : "text-left"
                     }`}
                   >
                     <button
                       type="button"
                       onClick={() => toggleSort(col)}
-                      className={`inline-flex items-center gap-1 rounded hover:text-[var(--ink)] ${
+                      className={`inline-flex items-center gap-1 hover:text-[var(--ink)] ${
                         isNum ? "flex-row-reverse" : ""
-                      }`}
+                      } ${isActive ? "text-[var(--ink)]" : ""}`}
                     >
-                      {formatColumnName(col)}
-                      <span className="text-[10px] opacity-70">
-                        {sort?.column === col ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}
-                      </span>
+                      <span>{formatColumnName(col)}</span>
+                      <Icon className="h-3 w-3 opacity-60" />
                     </button>
                   </th>
                 );
               })}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-[var(--border)]">
             {visibleRows.map((row, i) => (
-              <tr
-                key={`${currentPage}-${i}`}
-                className="border-b border-[var(--border)]/70 transition-colors last:border-b-0 hover:bg-[var(--accent-soft)]/35"
-              >
+              <tr key={`${currentPage}-${i}`} className="transition-colors hover:bg-[var(--surface-muted)]">
                 {columns.map((col) => {
                   const isNum = numericCols.has(col);
                   return (
@@ -157,7 +150,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
               type="button"
               disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}
-              className="rounded-md border border-[var(--border)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Previous
             </button>
@@ -165,7 +158,7 @@ export function ResultTable({ rows, truncated = false }: { rows: Record<string, 
               type="button"
               disabled={currentPage === pageCount - 1}
               onClick={() => setPage(currentPage + 1)}
-              className="rounded-md border border-[var(--border)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-medium text-[var(--ink)] transition hover:bg-[var(--surface-subtle)] disabled:cursor-not-allowed disabled:opacity-40"
             >
               Next
             </button>

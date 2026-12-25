@@ -1,8 +1,9 @@
 import { useState } from "react";
 import ReactMarkdown from "react-markdown";
-import type { QueryResponse } from "../api";
+import { Check, Code2, Copy } from "lucide-react";
+import type { DataProfile, QueryResponse } from "../api";
 import { parseSqlContext } from "../utils/format";
-import { CheckIcon, CodeIcon, CopyIcon } from "./icons";
+import { formatDateShort } from "./dashboard/helpers";
 import { KpiCard } from "./KpiCard";
 import { ResultChart } from "./ResultChart";
 import { ResultTable } from "./ResultTable";
@@ -10,12 +11,14 @@ import { ResultTable } from "./ResultTable";
 export function AssistantBubble({
   result,
   question,
+  dataProfile,
   view,
   onSelectView,
   onFollowUp,
 }: {
   result: Extract<QueryResponse, { status: "ok" }>;
   question: string;
+  dataProfile?: DataProfile | null;
   view: "chart" | "table";
   onSelectView: (view: "chart" | "table") => void;
   onFollowUp: (question: string) => void;
@@ -34,19 +37,22 @@ export function AssistantBubble({
     window.setTimeout(() => setCopiedSql(false), 1800);
   }
 
+  const rangeHint =
+    dataProfile?.min_order_date && dataProfile?.max_order_date
+      ? `${formatDateShort(dataProfile.min_order_date)} – ${formatDateShort(dataProfile.max_order_date)}`
+      : "the live warehouse date range";
+
   return (
-    <article className="space-y-3">
-      {/* 1. Headline answer — always visible */}
-      <div className="max-w-[72ch] text-sm leading-relaxed text-[var(--ink)] [&_strong]:font-semibold">
+    <article className="space-y-3.5">
+      <div className="max-w-[72ch] text-[14px] leading-relaxed text-[var(--ink)] [&_strong]:font-semibold">
         <ReactMarkdown>{result.answer}</ReactMarkdown>
       </div>
 
-      {/* 2. Single compact control row: scope + [Chart | Table] + View SQL */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
           {canChart && !isEmpty && (
             <div
-              className="inline-flex rounded-lg bg-[var(--surface-subtle)] p-0.5"
+              className="inline-flex h-8 items-center rounded-lg border border-[var(--border)] bg-[var(--surface-subtle)] p-0.5"
               role="tablist"
               aria-label="Result view"
             >
@@ -63,20 +69,20 @@ export function AssistantBubble({
             <span
               className={
                 sqlInfo.statusScope.tone === "accent"
-                  ? "rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]"
-                  : "rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted)]"
+                  ? "rounded-md border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--accent-ink)]"
+                  : "rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[var(--muted)]"
               }
             >
               {sqlInfo.statusScope.label}
             </span>
           )}
           {result.cached && (
-            <span className="rounded-full bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--muted)]">
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] text-[var(--muted)]">
               Cached
             </span>
           )}
           {result.truncated && (
-            <span className="rounded-full bg-[var(--warn-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--warn)]">
+            <span className="rounded-md border border-[var(--warn)]/30 bg-[var(--warn-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--warn)]">
               Capped at {result.rows.length.toLocaleString()} rows
             </span>
           )}
@@ -87,42 +93,36 @@ export function AssistantBubble({
             type="button"
             onClick={() => setShowSql((prev) => !prev)}
             aria-expanded={showSql}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium transition ${
-              showSql
-                ? "bg-[var(--surface-subtle)] text-[var(--ink)]"
-                : "text-[var(--muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-            }`}
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           >
-            <CodeIcon width={14} height={14} />
+            <Code2 className="h-3.5 w-3.5" />
             <span>{showSql ? "Hide SQL" : "View SQL"}</span>
           </button>
         )}
       </div>
 
-      {/* Optional inline SQL drawer directly beneath top bar */}
       {showSql && result.sql && (
-        <div className="overflow-hidden rounded-lg border border-[var(--border)] bg-[#0f1419] text-[#e6edf3]">
-          <div className="flex items-center justify-between border-b border-white/10 px-3 py-1.5">
-            <span className="text-[11px] font-medium text-[#94a0b0]">Executed PostgreSQL SQL</span>
+        <div className="overflow-hidden rounded-xl border border-[var(--border-strong)] bg-[#0f1115] text-[#e4e4e7]">
+          <div className="flex items-center justify-between border-b border-white/10 px-3.5 py-2">
+            <span className="text-[11px] font-medium text-[#a1a1aa]">Executed PostgreSQL</span>
             <button
               type="button"
               onClick={copySql}
-              className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-[#c9d3df] transition hover:bg-white/10 hover:text-white"
+              className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium text-[#d4d4d8] transition hover:bg-white/10 hover:text-white"
             >
-              {copiedSql ? <CheckIcon width={12} height={12} /> : <CopyIcon width={12} height={12} />}
-              <span>{copiedSql ? "Copied" : "Copy SQL"}</span>
+              {copiedSql ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+              <span>{copiedSql ? "Copied" : "Copy"}</span>
             </button>
           </div>
-          <pre className="font-mono-sql max-w-full overflow-x-auto whitespace-pre-wrap p-3 text-xs leading-relaxed">
+          <pre className="font-mono-sql max-w-full overflow-x-auto whitespace-pre-wrap p-3.5 text-xs leading-relaxed">
             {result.sql}
           </pre>
         </div>
       )}
 
-      {/* 3. Evidence zone */}
       {isEmpty ? (
-        <div className="rounded-lg border border-dashed border-[var(--border-strong)] bg-[var(--surface-subtle)]/50 px-4 py-3 text-xs text-[var(--muted)]">
-          No records matched this query. The dataset covers orders from Feb 2023 through Sep 2026.
+        <div className="rounded-xl border border-dashed border-[var(--border-strong)] bg-[var(--surface-muted)] px-4 py-3 text-xs text-[var(--muted)]">
+          No records matched this query. Available orders span {rangeHint}.
         </div>
       ) : result.rows.length === 1 && result.visualization === "kpi" ? (
         <KpiCard rows={result.rows} />
@@ -136,16 +136,15 @@ export function AssistantBubble({
         <ResultTable rows={result.rows} truncated={result.truncated} />
       )}
 
-      {/* 4. Contextual follow-up chips */}
       {sqlInfo.followUps.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        <div className="flex flex-wrap items-center gap-1.5 pt-1">
           <span className="mr-1 text-[11px] text-[var(--muted)]">Follow up:</span>
           {sqlInfo.followUps.map((chip) => (
             <button
               key={chip}
               type="button"
               onClick={() => onFollowUp(chip)}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--accent)] hover:bg-[var(--accent-soft)]/50 hover:text-[var(--accent-ink)]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
             >
               {chip}
             </button>
@@ -171,7 +170,7 @@ function ViewTab({
       role="tab"
       aria-selected={active}
       onClick={onClick}
-      className={`rounded-md px-2.5 py-1 text-xs font-medium transition ${
+      className={`h-full rounded-md px-2.5 text-xs font-medium transition ${
         active
           ? "bg-[var(--surface)] text-[var(--ink)] shadow-xs"
           : "text-[var(--muted)] hover:text-[var(--ink)]"

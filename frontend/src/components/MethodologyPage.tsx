@@ -1,72 +1,92 @@
+import type { DataProfile } from "../api";
+import { int } from "./dashboard/helpers";
+
 function Step({ number, title, children }: { number: string; title: string; children: React.ReactNode }) {
   return (
     <div className="flex gap-3.5">
-      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent-soft)] text-[11px] font-semibold tabular-nums text-[var(--accent-ink)]">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--surface-muted)] text-[11px] font-semibold tabular-nums text-[var(--ink)]">
         {number}
       </span>
       <div>
-        <p className="text-sm font-semibold text-[var(--ink)]">{title}</p>
+        <p className="text-[13.5px] font-semibold text-[var(--ink)]">{title}</p>
         <div className="mt-0.5 text-xs leading-relaxed text-[var(--muted)]">{children}</div>
       </div>
     </div>
   );
 }
 
-const STACK = ["dbt-postgres", "Supabase Postgres", "FastAPI", "OpenAI (gpt-6-luna)", "sqlglot", "React + Vite + TypeScript", "Tailwind CSS"];
+const STACK = [
+  "dbt-postgres",
+  "Supabase Postgres",
+  "FastAPI",
+  "OpenAI (gpt-6-luna)",
+  "sqlglot",
+  "React 19",
+  "TypeScript",
+  "Tailwind CSS",
+];
 
-export function MethodologyPage() {
+export function MethodologyPage({ dataProfile }: { dataProfile?: DataProfile | null }) {
+  const customerCount =
+    dataProfile && dataProfile.total_customers > 0
+      ? int(dataProfile.total_customers)
+      : "all registered";
+
   return (
     <div className="space-y-8">
       <section>
-        <h2 className="text-lg font-semibold tracking-tight text-[var(--ink)]">
-          Verified analytics pipeline behind the chat
+        <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-[var(--ink)]">
+          Verified analytics pipeline
         </h2>
-        <p className="mt-2 text-sm leading-relaxed text-[var(--muted)]">
-          Rather than guessing figures, every question goes through a tested dbt warehouse, an AST SQL allowlist, and a
-          sandboxed read-only PostgreSQL connection before anything is summarized.
+        <p className="mt-2 text-[13.5px] leading-relaxed text-[var(--muted)]">
+          Both the Overview ledger and SQL chat read from the same Supabase Postgres warehouse, tested dbt models, and
+          Completed-only revenue definition.
         </p>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-xs font-semibold text-[var(--muted)]">1. Data layer (dbt + Supabase Postgres)</h3>
-        <Step number="1" title="Typed seeds & staging validation">
-          Raw customer, order, and item CSVs load with explicit types (<code>DECIMAL(10,2)</code>, <code>INTEGER</code>,{" "}
-          <code>DATE</code>). 89 dbt tests enforce uniqueness, foreign keys, accepted values, and positive totals.
+        <h3 className="text-xs font-semibold text-[var(--muted)]">Data layer (dbt and Supabase Postgres)</h3>
+        <Step number="1" title="Append-only ingestion and staging">
+          Historical seeds and daily synthetic batches land in <code>raw.*</code> with an audit log in{" "}
+          <code>raw.ingestion_runs</code>. Staging views deduplicate the latest state per business key with explicit
+          types (<code>DECIMAL(10,2)</code>, <code>INTEGER</code>, <code>DATE</code>).
         </Step>
-        <Step number="2" title="Two reconciled marts">
-          <code>obt_orders</code> powers order-item, product, trend, and AOV queries; <code>dim_customers</code> keeps all 500
-          customers including zero-order accounts. Cross-mart tests guarantee identical revenue and order totals.
+        <Step number="2" title="Core star schema, marts, and metric views">
+          <code>fct_orders</code>, <code>fct_order_items</code>, <code>dim_customers</code>, and{" "}
+          <code>dim_products</code> feed two reconciled chat marts (<code>obt_orders</code> and{" "}
+          <code>dim_customers</code> retaining {customerCount} accounts) plus <code>metrics.*</code> dashboard views.
         </Step>
-        <Step number="3" title="dbt docs drive the LLM prompt">
-          Schemas, KPI definitions, and live order-date coverage are read straight from dbt&apos;s generated <code>manifest.json</code>.
+        <Step number="3" title="dbt manifest grounds SQL generation">
+          Column descriptions, grain rules, and live order-date coverage are pulled directly from dbt&apos;s generated{" "}
+          <code>manifest.json</code>.
         </Step>
       </section>
 
       <section className="space-y-4">
-        <h3 className="text-xs font-semibold text-[var(--muted)]">2. Query & safety layer</h3>
-        <Step number="1" title="Multi-turn SQL generation">
-          Questions plus up to 4 recent question/SQL turns go to <code>gpt-6-luna</code> (medium reasoning) with grain-safe KPI
-          rules and Completed-default revenue semantics.
+        <h3 className="text-xs font-semibold text-[var(--muted)]">Query safety and presentation layer</h3>
+        <Step number="1" title="Context-aware SQL generation">
+          Questions plus up to 4 prior question/SQL turns go to <code>gpt-6-luna</code> (medium reasoning) with explicit
+          grain guards and Completed-default revenue semantics.
         </Step>
-        <Step number="2" title="AST allowlist & sandboxed execution">
-          <code>sqlglot</code> allows only a single read-only query against <code>obt_orders</code> or <code>dim_customers</code>,
-          blocking table functions, system catalogs, and multi-statement SQL. Postgres runs inside{" "}
-          <code>SET TRANSACTION READ ONLY</code>,{" "}
-          <code>search_path = marts</code>, and a 5s <code>statement_timeout</code> (plus 1 bounded repair retry).
+        <Step number="2" title="AST allowlist and read-only sandbox">
+          <code>sqlglot</code> restricts execution to a single read-only query against <code>obt_orders</code> or{" "}
+          <code>dim_customers</code>. Postgres runs under <code>SET TRANSACTION READ ONLY</code>,{" "}
+          <code>search_path = marts</code>, and a 5s <code>statement_timeout</code>, with one bounded retry on SQL error.
         </Step>
-        <Step number="3" title="Deterministic UI guards & observability">
-          Code enforces KPI/chart/donut/table rules from the actual result shape, guarantees Completed-order disclosure in prose,
-          caches identical queries briefly, rate-limits bursts, and emits structured query telemetry logs.
+        <Step number="3" title="Deterministic display and honesty checks">
+          The backend enforces chart/KPI/table rules from result shape and ensures Completed-order scope is disclosed in
+          prose. The Overview timeline preserves missing calendar months as explicit gaps and annotates partial or
+          anomalous periods rather than smoothing them away.
         </Step>
       </section>
 
       <section>
-        <h3 className="mb-2 text-xs font-semibold text-[var(--muted)]">Stack</h3>
+        <h3 className="mb-2 text-xs font-semibold text-[var(--muted)]">Technology stack</h3>
         <div className="flex flex-wrap gap-1.5">
           {STACK.map((item) => (
             <span
               key={item}
-              className="rounded-md border border-[var(--border)] bg-[var(--surface-subtle)] px-2 py-0.5 text-xs font-medium text-[var(--ink)]"
+              className="rounded border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-xs font-medium text-[var(--ink-secondary)]"
             >
               {item}
             </span>

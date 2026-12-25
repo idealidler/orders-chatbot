@@ -1,62 +1,88 @@
 @import "tailwindcss";
 
-/* Enable class-based dark mode so the header toggle overrides OS preference,
-   while still defaulting to prefers-color-scheme via useTheme. */
+/* Class-based dark mode so the theme toggle overrides OS preference
+   while defaulting to prefers-color-scheme on first load. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/*
+ * Order Ledger — Modern Zinc / Cobalt Design System
+ * Modeled on shadcn/ui (dashboard-01) and Tremor Blocks ergonomics.
+ */
 :root {
   color-scheme: light;
-  --canvas: #f4f7fb;
+  --sidebar: #f4f4f5;
+  --canvas: #fafafa;
   --surface: #ffffff;
-  --surface-subtle: #edf2f7;
-  --ink: #0f172a;
-  --muted: #526074;
-  --border: #dde5ef;
-  --border-strong: #c4d0df;
-  --accent: #0d9488;
-  --accent-hover: #0f766e;
+  --surface-subtle: #f4f4f5;
+  --surface-muted: #f8f8fa;
+  --ink: #09090b;
+  --ink-secondary: #3f3f46;
+  --muted: #61616b;
+  --border: #e4e4e7;
+  --border-strong: #d4d4d8;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
   --accent-on: #ffffff;
-  --accent-soft: #e0f7f4;
-  --accent-ink: #0f766e;
+  --accent-soft: #eff6ff;
+  --accent-ink: #1d4ed8;
+  --positive: #059669;
+  --positive-soft: #ecfdf5;
   --warn: #b45309;
-  --warn-soft: #fef3c7;
-  --danger: #dc2626;
-  --danger-soft: #fee2e2;
-  --chart-1: #0d9488;
-  --chart-2: #4f46e5;
-  --chart-3: #f59e0b;
-  --chart-4: #f43f5e;
-  --chart-5: #0ea5e9;
-  --chart-6: #8b5cf6;
-  font-family: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --warn-soft: #fffbeb;
+  --danger: #e11d48;
+  --danger-soft: #fff1f2;
+  --series-completed: #2563eb;
+  --series-processing: #64748b;
+  --series-returned: #d97706;
+  --series-cancelled: #e11d48;
+  --series-gross: #94a3b8;
+  --chart-1: #2563eb;
+  --chart-2: #52525b;
+  --chart-3: #d97706;
+  --chart-4: #e11d48;
+  --chart-5: #059669;
+  --chart-6: #7c3aed;
+  --card-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
+  font-family: "Geist", "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
 }
 
 html.dark {
   color-scheme: dark;
-  --canvas: #0b1120;
-  --surface: #11192b;
-  --surface-subtle: #19243b;
-  --ink: #f1f5f9;
-  --muted: #94a3b8;
-  --border: #22304a;
-  --border-strong: #314466;
-  --accent: #2dd4bf;
-  --accent-hover: #5eead4;
-  --accent-on: #042f2e;
-  --accent-soft: #10323a;
-  --accent-ink: #5eead4;
+  --sidebar: #0c0c0e;
+  --canvas: #09090b;
+  --surface: #111113;
+  --surface-subtle: #1c1c20;
+  --surface-muted: #161619;
+  --ink: #fafafa;
+  --ink-secondary: #d4d4d8;
+  --muted: #a1a1aa;
+  --border: #26262a;
+  --border-strong: #38383f;
+  --accent: #3b82f6;
+  --accent-hover: #60a5fa;
+  --accent-on: #09090b;
+  --accent-soft: rgba(59, 130, 246, 0.14);
+  --accent-ink: #93c5fd;
+  --positive: #34d399;
+  --positive-soft: rgba(16, 185, 129, 0.12);
   --warn: #fbbf24;
-  --warn-soft: #2e2411;
+  --warn-soft: rgba(245, 158, 11, 0.12);
   --danger: #fb7185;
-  --danger-soft: #311520;
-  --chart-1: #2dd4bf;
-  --chart-2: #818cf8;
+  --danger-soft: rgba(244, 63, 94, 0.12);
+  --series-completed: #60a5fa;
+  --series-processing: #94a3b8;
+  --series-returned: #fbbf24;
+  --series-cancelled: #fb7185;
+  --series-gross: #52525b;
+  --chart-1: #60a5fa;
+  --chart-2: #d4d4d8;
   --chart-3: #fbbf24;
   --chart-4: #fb7185;
-  --chart-5: #38bdf8;
+  --chart-5: #34d399;
   --chart-6: #a78bfa;
+  --card-shadow: none;
 }
 
 html,
@@ -66,25 +92,54 @@ body,
   margin: 0;
   background-color: var(--canvas);
   color: var(--ink);
+  -webkit-font-smoothing: antialiased;
 }
 
 .font-mono-sql {
-  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: "Geist Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+.ui-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  box-shadow: var(--card-shadow);
+}
+
 button,
-textarea {
+textarea,
+select,
+input {
   font: inherit;
 }
 
 button:focus-visible,
-textarea:focus-visible {
+textarea:focus-visible,
+input:focus-visible,
+[tabindex="0"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+select:focus,
+select:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* Clean Recharts text polish */
+.recharts-cartesian-axis-tick-value {
+  font-size: 11px;
+  fill: var(--muted);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.recharts-default-tooltip {
+  outline: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -96,170 +151,20 @@ textarea:focus-visible {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .bm-lockup .bm-bar {
-    animation: none !important;
-    transform: none !important;
-  }
 }
 
-/* Living Brand-Mark Bar Chart: still at rest, springy re-rank on hover,
-   calm breathing while SQL runs, crisp settle snap when answers land. */
-.bm-bar {
-  transform-box: fill-box;
-  transform-origin: center bottom;
-}
-
-@keyframes bm-breathe {
-  0%,
-  100% {
-    transform: scaleY(1);
-  }
-  50% {
-    transform: scaleY(0.5);
-  }
-}
-
-@keyframes bm-rerank {
-  0% {
-    transform: scaleY(1);
-  }
-  40% {
-    transform: scaleY(var(--bm-peak, 1.3));
-  }
-  75% {
-    transform: scaleY(var(--bm-dip, 0.86));
-  }
-  100% {
-    transform: scaleY(1);
-  }
-}
-
-.bm-bar-1 {
-  --bm-peak: 1.48;
-  --bm-dip: 0.9;
-}
-.bm-bar-2 {
-  --bm-peak: 0.58;
-  --bm-dip: 1.07;
-}
-.bm-bar-3 {
-  --bm-peak: 1.68;
-  --bm-dip: 0.88;
-}
-
-.bm-lockup:hover .bm-bar,
-.bm-lockup[data-state="settled"] .bm-bar {
-  animation: bm-rerank 440ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-.bm-lockup[data-state="settled"] .bm-bar-2,
-.bm-lockup:hover .bm-bar-2 {
-  animation-delay: 40ms;
-}
-.bm-lockup[data-state="settled"] .bm-bar-3,
-.bm-lockup:hover .bm-bar-3 {
-  animation-delay: 80ms;
-}
-
-.bm-lockup[data-state="loading"] .bm-bar {
-  animation: bm-breathe 1.25s ease-in-out infinite;
-}
-.bm-lockup[data-state="loading"] .bm-bar-2 {
-  animation-delay: 180ms;
-}
-.bm-lockup[data-state="loading"] .bm-bar-3 {
-  animation-delay: 360ms;
-}
-
-/* Home-page hidden analytics-engineering word cloud (morphing torch reveal) */
-.wc-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  user-select: none;
-  opacity: 0;
-  transition: opacity 240ms ease;
-  --mx: -300px;
-  --my: -300px;
-  -webkit-mask-image: radial-gradient(ellipse 175px 138px at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.85) 55%, transparent 100%);
-  mask-image: radial-gradient(ellipse 175px 138px at var(--mx) var(--my), #000 0%, rgba(0, 0, 0, 0.85) 55%, transparent 100%);
-}
-
-.wc-layer.is-visible {
-  opacity: 1;
-}
-
-.wc-word {
-  position: absolute;
-  white-space: nowrap;
-  letter-spacing: -0.02em;
-  line-height: 1;
-}
-
-.wc-tone-1 {
-  color: var(--chart-1);
-  opacity: 0.44;
-}
-.wc-tone-2 {
-  color: var(--chart-2);
-  opacity: 0.38;
-}
-.wc-tone-3 {
-  color: var(--muted);
-  opacity: 0.36;
-}
-
-.wc-blob-shape {
-  position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 0;
-  width: 290px;
-  height: 240px;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 260ms ease;
-  background: radial-gradient(
-    circle at 38% 40%,
-    color-mix(in srgb, var(--chart-1) 18%, transparent),
-    color-mix(in srgb, var(--chart-2) 12%, transparent) 55%,
-    transparent 78%
-  );
-  border-radius: 58% 42% 52% 48% / 44% 58% 42% 56%;
-  animation: wc-blob-morph 7s ease-in-out infinite;
-  filter: blur(8px);
-}
-
-.wc-blob-shape.is-visible {
-  opacity: 1;
-}
-
-@keyframes wc-blob-morph {
-  0%,
-  100% {
-    border-radius: 58% 42% 52% 48% / 44% 58% 42% 56%;
-  }
-  33% {
-    border-radius: 42% 58% 44% 56% / 56% 42% 58% 44%;
-  }
-  66% {
-    border-radius: 50% 50% 60% 40% / 48% 55% 45% 52%;
-  }
-}
-
-/* Slim scrollbars tuned to the midnight/air-slate palette. */
+/* Slim modern scrollbars */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(148 163 184 / 0.45) transparent;
+  scrollbar-color: color-mix(in srgb, var(--muted) 30%, transparent) transparent;
 }
 
 *::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 *::-webkit-scrollbar-thumb {
-  background-color: rgb(148 163 184 / 0.45);
+  background-color: color-mix(in srgb, var(--muted) 30%, transparent);
   border-radius: 9999px;
 }

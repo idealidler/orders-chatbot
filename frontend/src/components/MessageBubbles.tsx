@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { RefreshCw } from "lucide-react";
+import type { DataProfile } from "../api";
 import type { ChatMessage } from "../types";
 import { timeLabel } from "../utils/format";
 import { AssistantBubble } from "./AssistantBubble";
-import { RefreshIcon } from "./icons";
 
 const REFUSAL_SUGGESTIONS = [
   "Show revenue by product category.",
@@ -13,11 +14,11 @@ const REFUSAL_SUGGESTIONS = [
 export function UserMessage({ message }: { message: Extract<ChatMessage, { role: "user" }> }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl justify-end">
-      <div className="max-w-[85%]">
-        <div className="rounded-2xl rounded-br-sm bg-[var(--ink)] px-4 py-2.5 text-sm leading-relaxed text-[var(--surface)] shadow-xs">
+      <div className="max-w-[82%]">
+        <div className="rounded-xl rounded-br-sm bg-[var(--ink)] px-4 py-2.5 text-[13.5px] leading-relaxed text-[var(--surface)]">
           {message.text}
         </div>
-        <div className="mt-1 pr-1 text-right text-[11px] text-[var(--muted)]">
+        <div className="mt-1 text-right text-[11px] tabular-nums text-[var(--muted)]">
           {timeLabel(message.timestamp)}
         </div>
       </div>
@@ -27,23 +28,28 @@ export function UserMessage({ message }: { message: Extract<ChatMessage, { role:
 
 export function AssistantMessage({
   message,
+  dataProfile,
   onSelectView,
   onFollowUp,
 }: {
   message: Extract<ChatMessage, { role: "assistant" }>;
+  dataProfile?: DataProfile | null;
   onSelectView: (view: "chart" | "table") => void;
   onFollowUp: (question: string) => void;
 }) {
   const isWide =
     message.result.rows.length > 1 &&
-    (message.view === "table" || message.result.visualization === "chart" || message.result.visualization === "donut");
+    (message.view === "table" ||
+      message.result.visualization === "chart" ||
+      message.result.visualization === "donut");
 
   return (
     <div className={`mx-auto w-full ${isWide ? "max-w-5xl" : "max-w-3xl"} transition-[max-width] duration-200`}>
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4 shadow-xs sm:px-6">
+      <div className="ui-card px-5 py-4 sm:px-6">
         <AssistantBubble
           result={message.result}
           question={message.question}
+          dataProfile={dataProfile}
           view={message.view}
           onSelectView={onSelectView}
           onFollowUp={onFollowUp}
@@ -53,7 +59,6 @@ export function AssistantMessage({
   );
 }
 
-/** Calm neutral card for out-of-scope questions — never styled like a crash. */
 export function RefusalMessage({
   message,
   onSelectSuggestion,
@@ -63,10 +68,10 @@ export function RefusalMessage({
 }) {
   return (
     <div className="mx-auto w-full max-w-3xl">
-      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-4">
-        <p className="text-xs font-semibold text-[var(--muted)]">Outside available data</p>
-        <p className="mt-1 text-sm leading-relaxed text-[var(--ink)]">
-          {message.reason || "This dataset doesn't include the fields needed to answer that question."}
+      <div className="ui-card px-5 py-4">
+        <p className="text-xs font-medium text-[var(--muted)]">Outside available dataset</p>
+        <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--ink)]">
+          {message.reason || "This dataset does not include the fields needed to answer that question."}
         </p>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {REFUSAL_SUGGESTIONS.map((suggestion) => (
@@ -74,7 +79,7 @@ export function RefusalMessage({
               key={suggestion}
               type="button"
               onClick={() => onSelectSuggestion(suggestion)}
-              className="rounded-full border border-[var(--border)] bg-[var(--surface-subtle)] px-2.5 py-1 text-xs font-medium text-[var(--ink)] transition hover:border-[var(--accent)] hover:text-[var(--accent-ink)]"
+              className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-1 text-xs font-medium text-[var(--ink-secondary)] transition hover:border-[var(--border-strong)] hover:text-[var(--ink)]"
             >
               {suggestion}
             </button>
@@ -105,10 +110,10 @@ export function ErrorMessage({
   return (
     <div className="mx-auto w-full max-w-3xl">
       <div
-        className={`flex flex-col gap-3 rounded-xl border px-5 py-4 text-sm sm:flex-row sm:items-center sm:justify-between ${
+        className={`flex flex-col gap-3 rounded-xl border px-5 py-4 text-[13.5px] sm:flex-row sm:items-center sm:justify-between ${
           isRateLimit
-            ? "border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]"
-            : "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]"
+            ? "border-[var(--warn)]/35 bg-[var(--warn-soft)] text-[var(--warn)]"
+            : "border-[var(--danger)]/35 bg-[var(--danger-soft)] text-[var(--danger)]"
         }`}
       >
         <p className="leading-snug">
@@ -119,9 +124,9 @@ export function ErrorMessage({
           type="button"
           disabled={remaining > 0}
           onClick={() => onRetry(message.retryQuestion)}
-          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md border border-current/25 bg-[var(--surface)]/80 px-3 py-1.5 text-xs font-semibold transition hover:bg-[var(--surface)] disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg border border-current/25 bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
         >
-          <RefreshIcon width={13} height={13} />
+          <RefreshCw className="h-3.5 w-3.5" />
           Retry
         </button>
       </div>
@@ -130,16 +135,16 @@ export function ErrorMessage({
 }
 
 const STAGE_LABELS = [
-  "Writing SQL…",
-  "Running query and checking results…",
-  "Still working — first request may wake the analytics service…",
+  "Generating SQL query...",
+  "Running against Supabase Postgres...",
+  "Still waiting — backend may be waking up...",
 ];
 
 export function TypingIndicator({ stage }: { stage: number }) {
   const label = STAGE_LABELS[Math.min(stage, STAGE_LABELS.length - 1)];
   return (
     <div className="mx-auto w-full max-w-3xl" role="status" aria-live="polite">
-      <div className="inline-flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs font-medium text-[var(--muted)] shadow-xs">
+      <div className="ui-card inline-flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-[var(--muted)]">
         <span className="flex gap-1" aria-hidden="true">
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)]" />
           <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent)] [animation-delay:150ms]" />
