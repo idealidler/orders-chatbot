@@ -1,105 +1,283 @@
-# Orders Chatbot — Text-to-SQL Analytics Engine
+# Order Ledger — Orders Chatbot
 
-A full-stack Text-to-SQL analytics chatbot for e-commerce data built on **Supabase Postgres + dbt + FastAPI + React**.
+Full-stack e-commerce analytics combining a live **KPI Dashboard** (`#dashboard`) and a read-only **Text-to-SQL Analytics Chatbot** (`#chat`) built with **Supabase Postgres, dbt, FastAPI, OpenAI, and React**.
+
+**Live Demo:** [orders-chatbot-five.vercel.app](https://orders-chatbot-five.vercel.app)
+
+> **Canonical metric definition:** All revenue and AOV metrics count **Completed orders only** (`is_completed_order = true` / `order_status = 'Completed'`), unless a user explicitly toggles gross/status-specific views or asks about another status.
+
+---
+
+## Overview & Key Features
+
+### KPI Dashboard (`#dashboard`, default route)
+- **Multi-select filters & coverage bar:** Filter by `Year`, `Segment`, `Region`, and `Category` with an active-filter popover, manual refresh, and a dismissible cold-start banner for free-tier hosting.
+- **4 KPI summary cards:** Completed revenue (with `% of gross`), Total orders (with open `Processing` badge), Average order value (Completed only), and Cancel / return rate (warning highlight at `>= 18%`).
+- **Monthly trend chart:** `Revenue` / `Orders` / `AOV` tabs, `Area` / `Bar` toggle, optional `Gross` overlay (off by default on Revenue), `Full scale` vs `Capped` toggle (when spike `> 1.5x` non-peak max), continuous calendar axis with shaded gap months, spike badges, partial latest-month indicator, and click-to-filter years.
+- **Gross-to-Net reconciliation:** Status tracker bar and bar chart comparing `Gross`, `Completed`, `Returned`, `Cancelled`, and `Processing`, plus active/zero-order account reach.
+- **Category breakdown:** `Revenue` / `Units` toggle with click-to-cross-filter proportional rows and realization rates.
+- **Tabbed ledger table (with per-tab CSV export):**
+  - **Product:** Searchable, sortable SKU table with per-row shortcut to ask SQL chat about a product.
+  - **Annual rollup:** Partial-year badges and period-matched YoY deltas.
+  - **Segment matrix:** `Revenue`, `Rev / acct`, `AOV`, `Orders`, and `Active %` heat-tinted Segment x Region grid with click-to-cross-filter cells.
+- **Follow-up SQL cards:** Jump straight into `#chat` with pre-filled prompts.
+
+### Text-to-SQL Chat (`#chat`)
+- **Thread-aware Q&A:** 4 starter prompt cards, auto-growing composer (max 500 chars), `Stop` button (`AbortController`), and up to 4 prior `{question, sql}` turns for follow-ups.
+- **Verified trust signals:** Deterministic status-scope badge, `Cached` badge, row-cap warning, `View SQL` toggle with syntax formatting and copy button, and up to 3 zero-cost deterministic follow-up chips.
+- **Adaptive visualizations:** Recharts KPI cards, area/bar time series, horizontal categorical bars, donut charts (2–6 slices), and sortable/paginated tables (10 rows/page) with CSV export (formula-injection neutralized for leading `= + - @ \t \r`).
+- **Safe refusals & retries:** Clear `Outside available dataset` refusal cards with suggested questions (for out-of-scope metrics like profit margin, cost, discount, shipping, or supplier), plus error retry with live countdown on HTTP `429`.
+
+### Navigation & Built-in Reference
+- Collapsible sidebar (desktop rail + mobile drawer) with `#dashboard` / `#chat` hash routing, live warehouse counts, and latest ingestion timestamp (`last_ingested_at`).
+- Right-hand **Reference Drawer** with **Data definitions** (25 searchable A–Z metrics with SQL logic), **Data & schema** (`marts.obt_orders` and `marts.dim_customers` column groups + sample queries), and **Methodology**.
+- Header **Architecture** modal (closed by default, interactive 6-stage flow) and persisted **Dark/Light theme** toggle (`localStorage` key `orders-chat-theme`).
+
+---
 
 ## Architecture
 
-```text
-ingestion/ (backfill + daily synthetic order stream via GitHub Actions)
-  └── Supabase Postgres: raw schema (append-only + ingestion_runs audit table)
-        └── dbt staging views (deduplicated latest state per business key)
-              └── dbt mart tables (marts schema)
-                    ├── marts.obt_orders      (order-item grain: products, orders, revenue, AOV)
-                    └── marts.dim_customers   (customer grain: all customers incl. zero-order)
-                          └── dbt manifest.json (single source of truth for LLM grounding)
+```mermaid
+flowchart TB
+  subgraph Pipeline["Data Ingestion and Transformation"]
+    Ingest["ingestion/ (backfill + daily_ingest via GitHub Actions)"]
+    Raw["Supabase Postgres: raw schema (append-only + raw.ingestion_runs)"]
+    Stg["dbt staging views (deduplicated latest state)"]
+    Core["dbt core star schema (dims, facts, time spine)"]
+    Marts["dbt marts tables (obt_orders, dim_customers)"]
+    Metrics["dbt metrics views + semantic_models.yml"]
+    Manifest["target/manifest.json (LLM schema grounding)"]
 
-User question (+ last 4 follow-up turns)
-  → FastAPI (/query, rate-limited, LRU/TTL cached)
-  → OpenAI gpt-6-luna (medium reasoning, metric- & grain-aware prompt)
-  → sqlglot AST allowlist (PostgreSQL dialect, single read-only SELECT, marts only)
-  → Sandboxed read-only Postgres execution (SET TRANSACTION READ ONLY, statement_timeout)
-  → Bounded 1-retry SQL repair on PostgreSQL error
-  → Grounded natural-language answer + deterministic status disclosure & viz guard
-  → Structured JSON logs + SQLite query telemetry
-  → React + Vite + TypeScript UI (KPI / Bar / Donut / Sortable Table + CSV export)
+    Ingest --> Raw --> Stg --> Core
+    Core --> Marts
+    Core --> Metrics
+    Marts --> Manifest
+  end
+
+  subgraph API["FastAPI Backend (backend/app/)"]
+    MetricsAPI["GET /metrics (120 req/60s, 45s LRU cache)"]
+    QueryAPI["POST /query (30 req/60s, 300s LRU cache)"]
+    LLM["OpenAI gpt-6-luna (SQL gen, 1-shot repair, JSON summary)"]
+    Guard["sqlglot PostgreSQL AST allowlist (marts only)"]
+    RO["Read-only psycopg runner (5s timeout, 1000-row cap)"]
+    Tel["JSON logs + SQLite telemetry.db"]
+  end
+
+  UI["React 19 + Vite 8 + Recharts 3 UI (#dashboard / #chat)"]
+
+  UI -->|"Filter params"| MetricsAPI
+  MetricsAPI -->|"Unfiltered views"| Metrics
+  MetricsAPI -->|"Filtered = ANY(%s)"| Core
+
+  UI -->|"Question + last 4 turns"| QueryAPI
+  QueryAPI --> Manifest
+  QueryAPI --> LLM --> Guard --> RO --> Marts
+  RO -->|"DBError retry (max 1)"| LLM
+  QueryAPI --> Tel
 ```
 
-## Project structure
+---
+
+## Tech Stack
+
+| Layer | Technologies |
+| --- | --- |
+| **Database** | Supabase Postgres (Session pooler, port 5432, `sslmode=require`) |
+| **Ingestion** | Python 3.11, `psycopg[binary]==3.3.11`, `python-dotenv==1.2.3` |
+| **Transform & Governance** | `dbt-core==1.12.5`, `dbt-postgres==1.11.0`, `dbt-labs/dbt_utils` `1.4.1` |
+| **Backend API** | `fastapi==0.141.1`, `uvicorn==0.53.0`, `pydantic==2.13.5`, `openai==3.16.1` (default `gpt-6-luna`, `reasoning_effort=medium`), `sqlglot==30.18.0`, stdlib SQLite (WAL) |
+| **Frontend** | `react@^19.2.8`, `vite@^8.3.0`, `typescript@~6.0.2`, `tailwindcss@^4.3.3`, `recharts@^3.11.3`, `lucide-react@^1.96.0`, `react-markdown@^10.1.0`, `oxlint@^1.81.0` |
+| **CI/CD & Hosting** | GitHub Actions (Python 3.11, Node 22), Render (`render.yaml`, free plan), Vercel |
+
+---
+
+## Repository Structure
 
 ```text
 Orders-chatbot/
+├── .env.example                    # Root env template (backend, dbt, ingestion)
 ├── .github/workflows/
-│   ├── ci.yml                # CI: dbt run/test, backend tests, eval dry-run, frontend build
-│   └── daily_ingest.yml      # Daily cron: ingest into raw.* + dbt run/test/docs on Supabase
-├── ingestion/                # Standalone Python loader (backfill + daily synthetic stream)
-├── orders_chatbot/           # dbt-postgres project (sources, staging, marts, 89 data tests)
-│   └── dbt_runner.py         # Runs dbt using the single SUPABASE_DB_URL env var
+│   ├── ci.yml                      # CI: dbt, backend tests, eval dry-run, frontend lint/build
+│   └── daily_ingest.yml            # Scheduled daily ingest + dbt run/test/docs
+├── render.yaml                     # Render web service blueprint for FastAPI backend
+├── ingestion/
+│   ├── requirements.txt            # Minimal standalone loader deps
+│   ├── db.py                       # Postgres helper, raw.ingestion_runs audit, CLI ping
+│   ├── backfill.py                 # One-time CSV seed backfill into raw.*
+│   └── daily_ingest.py             # Daily synthetic CDC-style generator
+├── orders_chatbot/                 # dbt-postgres project (see orders_chatbot/README.md)
+│   ├── dbt_project.yml             # Layer materializations & custom schemas
+│   ├── profiles.yml                # Postgres prod profile driven by DBT_PG_* env vars
+│   ├── dbt_runner.py               # Maps SUPABASE_DB_URL -> DBT_PG_* and invokes dbt
+│   ├── macros/                     # generate_int_sk, generate_schema_name
+│   ├── models/
+│   │   ├── staging/                # 4 deduplicated views + sources.yml (44 tests)
+│   │   ├── core/                   # 5 star-schema tables (53 tests)
+│   │   ├── marts/                  # 2 Text-to-SQL mart tables (53 tests)
+│   │   └── metrics/                # 4 BI views + semantic_models.yml (9 metrics)
+│   ├── seeds/                      # raw_customers (500), raw_orders (2,500), raw_order_items (7,407), raw_products (9)
+│   └── tests/                      # 3 singular SQL reconciliation assertions
 ├── backend/
+│   ├── requirements.txt            # FastAPI, OpenAI, sqlglot, psycopg, dbt-core/postgres
 │   ├── app/
-│   │   ├── config.py          # Centralized env settings & allowlists
-│   │   ├── guards.py          # Sliding-window rate limiter & LRU/TTL cache
-│   │   ├── sql_guard.py       # sqlglot AST allowlist validator (PostgreSQL)
-│   │   ├── db.py              # Sandboxed read-only Supabase Postgres runner
-│   │   ├── schema_context.py  # dbt manifest loader + live date coverage
-│   │   ├── llm.py             # SQL generation, repair, answer synthesis
-│   │   ├── telemetry.py       # Structured logs + SQLite query store
-│   │   └── main.py            # FastAPI routes (/health, /query)
-│   ├── evals/                 # Golden accuracy eval suite (24 cases)
-│   ├── tests/                 # Unit & API tests (unittest)
-│   └── requirements.txt       # Minimal direct dependencies
-├── frontend/                 # React + Vite + TypeScript + Tailwind chat UI
-└── render.yaml               # Render deployment spec
+│   │   ├── config.py               # Env loading, Settings dataclass, allowlists
+│   │   ├── main.py                 # FastAPI app, CORS, /health, /metrics, /query
+│   │   ├── db.py                   # Read-only query runner + dashboard metrics queries
+│   │   ├── guards.py               # SlidingWindowRateLimiter & LRU/TTL QueryCache
+│   │   ├── sql_guard.py            # sqlglot AST allowlist & canonicalizer
+│   │   ├── schema_context.py       # Reads marts docs from manifest.json + live date range
+│   │   ├── llm.py                  # SQL gen, 1-shot repair, summary, viz/status guards
+│   │   └── telemetry.py            # Structured JSON logs + WAL SQLite query store
+│   ├── evals/
+│   │   ├── cases.json              # 24 golden NL-to-SQL eval cases (6 categories)
+│   │   └── run_eval.py             # Offline --dry-run ref SQL check & live accuracy runner
+│   └── tests/test_backend.py       # 27 unit, API, and live DB tests
+└── frontend/                       # React + Vite + Tailwind app (see frontend/README.md)
+    ├── .env.example                # VITE_API_BASE template
+    └── src/                        # Routing, hooks, API client, dashboard & chat components
 ```
 
-## Local setup
+---
+
+## Data Pipeline & Model
+
+### Ingestion (`ingestion/`)
+- **Idempotent audit log:** `raw.ingestion_runs` tracks every batch (`batch_id`, `source_name`, `run_date`, `status`, row counts, errors). Rerunning a succeeded date is skipped unless `--force` is passed.
+- **Historical backfill (`backfill.py`):** Bulk-loads `orders_chatbot/seeds/` CSVs into `raw.customers` (500), `raw.orders` (2,500), and `raw.order_items` (7,407) via Postgres `COPY`.
+  > **Prerequisite:** `backfill.py` reads `raw_products.csv` only to map `product_name` to `product_id`; it does **not** populate `raw.products`. Ensure the `raw` schema tables and `raw.products` rows already exist before running `daily_ingest.py` or dbt.
+- **Daily synthetic stream (`daily_ingest.py`):** Appends 1–4 new customers, status-update CDC rows for 2–6 older `Processing` orders (78% Completed, 14% Returned, 8% Cancelled), and 5–15 new orders (1–5 line items, qty 1–4). Uses deterministic RNG (`run_date.toordinal()`, overridable via `--seed`).
+
+### dbt Layers (`orders_chatbot/`)
+Custom schemas are written verbatim via `macros/generate_schema_name.sql` (no `marts_` prefix). **153 dbt data tests** run across the warehouse (44 staging + 53 core + 53 marts + 3 singular reconciliation tests).
+
+| Schema | Objects | Purpose |
+| --- | --- | --- |
+| `raw` | `customers`, `orders`, `order_items`, `products`, `ingestion_runs` | Append-only source tables (`sources.yml` defines `30h`/`72h` freshness thresholds; not invoked by workflows) |
+| `staging` (views) | `stg_customers`, `stg_products`, `stg_orders`, `stg_order_items` | Latest row per business key (`DISTINCT ON ... ORDER BY source_updated_at DESC, _raw_id DESC`), typed with 60-bit surrogate keys |
+| `core` (tables) | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date`, `fct_orders`, `fct_order_items` | Star schema + MetricFlow time spine (`2023-01-01` to `2028-12-31`); powers filtered dashboard queries |
+| `marts` (tables) | `obt_orders` (line-item grain), `dim_customers` (customer grain incl. zero-order) | **Only schema accessible to Text-to-SQL.** Intentionally excludes `unit_cost` and `supplier` from `dim_products` so margin/cost/supplier questions refuse cleanly |
+| `metrics` (views) | `kpi_summary`, `monthly_orders`, `revenue_by_category`, `revenue_by_segment_region` + `semantic_models.yml` | Unfiltered dashboard KPIs and 3 semantic models / 9 metrics |
+
+---
+
+## API Endpoints
+
+FastAPI app: `Orders Chatbot API` (`backend/app/main.py`).
+
+| Method & Path | Rate Limit (default) | Cache | Description |
+| --- | --- | --- | --- |
+| `GET /health` | None | None | Probes `marts.obt_orders` (3s timeout) and `manifest.json`. Returns `200` (`status: "ok"`, `database`, `manifest`, `model`) or `503` (`status: "degraded"`). |
+| `GET /metrics` | `120 / 60s` per IP (`max(4x, 120)`) | 45s TTL / 128 max | Dashboard payload (`kpi`, `monthly`, `by_category`, `by_segment_region`, `by_product`, `data_profile`, `filters`, `options`, `last_ingested_at`, `definition_note`). Accepts repeatable or comma-separated `year`, `segment`, `region`, `category`. |
+| `POST /query` | `30 / 60s` per IP | 300s TTL / 256 max | Body: `{question (1..500), history (0..4 {question, sql}), bypass_cache?}`. Returns `200` with `status: "ok"` (`answer`, `preferred_view`, `visualization`, `sql`, `rows`, `truncated`, `query_id`, `cached`) or `status: "cannot_answer"` (`reason`, `query_id`, `cached`). Errors: `422`, `429` (`Retry-After`), `500`, `502`. |
+
+**SQL safety guardrails (`sql_guard.py`, `db.py`, `llm.py`):**
+- `sqlglot` AST allowlist (`postgres` dialect): single `SELECT` / set operation, `marts` schema only, tables restricted to `{obt_orders, dim_customers}`; blocks DDL/DML, `INTO`, `LOCK`, placeholders, table-valued functions, and system / `pg_` / `lo_` / `dblink` / `duckdb_` / `pragma_` functions.
+- Sandboxed read-only Postgres execution: `SET TRANSACTION READ ONLY`, `SET LOCAL search_path = marts`, `SET LOCAL statement_timeout = 5000ms`, `max_rows = 1000` (fetches 1,001 to detect truncation), `max_llm_rows = 50`.
+- Bounded `max_sql_retries = 1` LLM repair on PostgreSQL `DBError` (re-validated by `sql_guard`).
+- Deterministic answer post-processing strips leaked Markdown pipe tables, appends `*(Completed orders only.)*` when omitted, and enforces visualization rules from actual result shape.
+
+---
+
+## Prerequisites & Local Setup
+
+- **Python 3.11+**, **Node 22+** (matching CI), an **OpenAI API key**, and a **Supabase Postgres** database (Session pooler URI, port 5432) with `raw` tables and `raw.products` populated.
 
 ```bash
+# 1. Python virtual environment & dependencies
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r backend/requirements.txt
-```
+# (Or standalone ingestion deps only: pip install -r ingestion/requirements.txt)
 
-Copy `.env.example` to `.env` at the repo root and set `OPENAI_API_KEY` and `SUPABASE_DB_URL` (Supabase Session pooler URI, port 5432).
+# 2. Environment files
+cp .env.example .env                    # set OPENAI_API_KEY and SUPABASE_DB_URL
+cp frontend/.env.example frontend/.env  # optional; dev defaults to http://127.0.0.1:8000
 
-Run ingestion (one-time backfill + daily batch):
+# 3. Ingestion
+.venv/bin/python -m ingestion.db                                      # connectivity check
+.venv/bin/python -m ingestion.backfill [--force]                      # one-time CSV backfill
+.venv/bin/python -m ingestion.daily_ingest [--run-date YYYY-MM-DD] [--force] [--seed N]
 
-```bash
-.venv/bin/python -m ingestion.backfill
-.venv/bin/python -m ingestion.daily_ingest
-```
-
-Run dbt against Supabase Postgres:
-
-```bash
+# 4. dbt (use dbt_runner.py so SUPABASE_DB_URL maps to DBT_PG_*)
 .venv/bin/python orders_chatbot/dbt_runner.py deps
 .venv/bin/python orders_chatbot/dbt_runner.py run --target prod
 .venv/bin/python orders_chatbot/dbt_runner.py test --target prod
 .venv/bin/python orders_chatbot/dbt_runner.py docs generate --target prod
-```
 
-Run the backend:
-
-```bash
+# 5. Backend (terminal 1)
 cd backend
 uvicorn app.main:app --reload --port 8000
-```
 
-Run backend tests:
-
-```bash
-.venv/bin/python -m unittest discover -s backend/tests -v
-```
-
-Run the frontend:
-
-```bash
+# 6. Frontend (terminal 2)
 cd frontend
 npm install
 npm run dev
 ```
 
-## Deploying
+### Verification & Eval Commands
 
-- **Frontend (Vercel):** set build-time env var `VITE_API_BASE=https://<your-render-service>.onrender.com`.
-- **Backend (Render):** uses `render.yaml`. Set `OPENAI_API_KEY`, `SUPABASE_DB_URL`, and `CORS_ORIGINS`. Verify readiness at `GET /health`.
-- **Daily pipeline (GitHub Actions):** set repo secret `SUPABASE_DB_URL`. `.github/workflows/daily_ingest.yml` runs daily at 13:00 UTC.
+```bash
+# Backend unit, API, and live DB tests (27 tests; requires Supabase + manifest.json)
+.venv/bin/python -m unittest discover -s backend/tests -v
+
+# Golden SQL eval suite (24 cases)
+.venv/bin/python backend/evals/run_eval.py --dry-run   # reference SQL check (Supabase only, no OpenAI)
+.venv/bin/python backend/evals/run_eval.py             # live eval (supports --model, --reasoning-effort, --case, --cases, --output)
+
+# Frontend checks (from frontend/)
+npm run lint
+npm run build
+npm run preview
+```
+
+---
+
+## Configuration & Environment Variables
+
+### Backend, dbt & Ingestion (root `.env`)
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `OPENAI_API_KEY` | Yes | — | OpenAI API authentication key |
+| `SUPABASE_DB_URL` | Yes | — | Supabase Postgres Session pooler URI (port 5432) |
+| `OPENAI_MODEL` | No | `gpt-6-luna` | OpenAI model used for SQL generation and synthesis |
+| `OPENAI_REASONING_EFFORT` | No | `medium` | Reasoning effort (`none`/blank falls back to `temperature=0`) |
+| `CORS_ORIGINS` | No | `http://localhost:5173` | Comma-separated allowed origins (`CORS_ORIGIN` alias accepted) |
+| `DBT_MANIFEST_PATH` | No | `orders_chatbot/target/manifest.json` | Override path to dbt `manifest.json` |
+| `TELEMETRY_DB_PATH` | No | `backend/data/telemetry.db` | Override path to SQLite query telemetry DB |
+| `RATE_LIMIT_REQUESTS` | No | `30` | `/query` limit per IP per window (`/metrics` gets `max(4x, 120)`) |
+| `RATE_LIMIT_WINDOW_SECONDS` | No | `60` | Sliding rate-limit window duration in seconds |
+| `CACHE_TTL_SECONDS` | No | `300` | `/query` LRU cache TTL in seconds |
+| `CACHE_MAX_ENTRIES` | No | `256` | `/query` LRU cache max entries |
+| `PORT` | Hosting | — | Port bound by `uvicorn` on Render |
+
+`orders_chatbot/profiles.yml` reads `DBT_PG_HOST`, `DBT_PG_PORT` (default `5432`), `DBT_PG_USER`, `DBT_PG_PASSWORD`, and `DBT_PG_DBNAME` (default `postgres`). `orders_chatbot/dbt_runner.py` populates these automatically from `SUPABASE_DB_URL`.
+
+### Frontend (`frontend/.env`)
+
+| Variable | Required | Default | Purpose |
+| --- | --- | --- | --- |
+| `VITE_API_BASE` | Prod build | Dev: `http://127.0.0.1:8000` / Prod: `""` | FastAPI backend base URL (prod returns a config error if unset) |
+
+---
+
+## CI/CD & Scheduled Workflows
+
+- **CI (`.github/workflows/ci.yml`)** — runs on `push` to `main`/`dev` and all `pull_request`s (requires repo secret `SUPABASE_DB_URL`; no `OPENAI_API_KEY` needed):
+  - `data-and-backend` (Python 3.11): installs `backend/requirements.txt`, runs `dbt_runner.py` (`deps`, `run`, `test`, `docs generate`), runs `unittest` suite, runs `run_eval.py --dry-run`.
+  - `frontend` (Node 22): `npm ci`, `npm run lint`, `npm run build`.
+- **Daily Raw Ingestion & dbt Transform (`.github/workflows/daily_ingest.yml`)** — requires repo secret `SUPABASE_DB_URL`, concurrency group `daily-ingest`, 10-minute timeout:
+  - Runs daily at **13:00 UTC** (`cron: "0 13 * * *"`, 8:00 AM EST / 9:00 AM EDT).
+  - Supports manual `workflow_dispatch` with optional `run_date` (`YYYY-MM-DD`) and `force` (boolean).
+  - Executes `python -m ingestion.daily_ingest` followed by `dbt_runner.py` (`deps`, `run`, `test`, `docs generate`).
+
+---
+
+## Deployment
+
+- **Frontend (Vercel):** Deployed at `https://orders-chatbot-five.vercel.app`. Configure build-time env var `VITE_API_BASE` pointing to the Render service URL.
+- **Backend (Render via `render.yaml`):** Free-tier Python web service (`orders-chatbot-backend`).
+  - Build command installs `backend/requirements.txt` and runs `dbt_runner.py deps && dbt_runner.py docs generate --target prod` so `manifest.json` exists on startup.
+  - Start command: `cd backend && uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
+  - Set `OPENAI_API_KEY`, `SUPABASE_DB_URL`, and `CORS_ORIGINS` (`sync: false`). Verify readiness at `GET /health`.
+  - CORS allows `CORS_ORIGINS` plus regex matching `https://([a-zA-Z0-9-]+\.)?vercel\.app$`, `localhost`, and `127.0.0.1` ports (`GET`, `POST`, `OPTIONS`).
