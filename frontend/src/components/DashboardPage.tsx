@@ -651,7 +651,7 @@ function DashboardSkeleton({ slow }: { slow: boolean }) {
     <div className="space-y-5" aria-busy="true" aria-label="Loading dashboard">
       {slow && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted)]">
-          Waking up the analytics service. First load can take 30 to 60 seconds...
+          Waking up the analytics service. First load can take 30 to 60 seconds... Good things come to those who are patient 😉
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 animate-pulse sm:grid-cols-2 xl:grid-cols-4">
