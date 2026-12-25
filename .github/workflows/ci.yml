@@ -22,9 +22,10 @@ jobs:
       - name: Install backend & dbt dependencies
         run: pip install -r backend/requirements.txt
 
-      - name: Build & test dbt project on Supabase Postgres
+      - name: Check freshness, build & test dbt project on Supabase Postgres
         run: |
           python orders_chatbot/dbt_runner.py deps
+          python orders_chatbot/dbt_runner.py source freshness --target prod
           python orders_chatbot/dbt_runner.py run --target prod
           python orders_chatbot/dbt_runner.py test --target prod
           python orders_chatbot/dbt_runner.py docs generate --target prod

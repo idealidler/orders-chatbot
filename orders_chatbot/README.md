@@ -23,7 +23,7 @@ Custom schema names are written verbatim via `macros/generate_schema_name.sql` (
 
 | Layer / Schema | Materialization | Models | Tests |
 | --- | --- | --- | --- |
-| `raw` (source) | Source tables | `customers`, `orders`, `order_items`, `products` | `sources.yml` freshness (`30h`/`72h`, not run in CI) |
+| `raw` (source) | Source tables | `customers`, `orders`, `order_items`, `products` | `sources.yml` freshness (`30h`/`72h` on daily tables; run in CI & `daily_ingest.yml`; `raw.products` excluded) |
 | `staging` | Views | `stg_customers`, `stg_products`, `stg_orders`, `stg_order_items` (`DISTINCT ON` latest state) | 44 |
 | `core` | Tables | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date` (`2023-01-01`–`2028-12-31`), `fct_orders`, `fct_order_items` | 53 |
 | `marts` | Tables | `obt_orders` (line-item grain), `dim_customers` (customer grain incl. zero-order) | 53 |
