@@ -2,8 +2,9 @@ name: Daily Raw Ingestion & dbt Transform
 
 on:
   schedule:
-    # Runs daily at 13:23 UTC (8:23 AM EST / 9:23 AM EDT) — off :00 to avoid scheduler contention
-    - cron: "23 13 * * *"
+    # Runs daily at 8:00 AM Eastern Time (automatically handles EST/EDT transitions)
+    - cron: "0 8 * * *"
+      timezone: "America/New_York"
   workflow_dispatch:
     inputs:
       run_date:

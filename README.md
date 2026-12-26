@@ -267,7 +267,7 @@ npm run preview
   - `data-and-backend` (Python 3.11): installs `backend/requirements.txt`, runs `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`), runs `unittest` suite, runs `run_eval.py --dry-run`.
   - `frontend` (Node 22): `npm ci`, `npm run lint`, `npm run build`.
 - **Daily Raw Ingestion & dbt Transform (`.github/workflows/daily_ingest.yml`)** — requires repo secret `SUPABASE_DB_URL`, concurrency group `daily-ingest`, 10-minute timeout:
-  - Runs daily at **13:23 UTC** (`cron: "23 13 * * *"`, 8:23 AM EST / 9:23 AM EDT — off `:00` to avoid scheduler contention).
+  - Runs daily at **8:00 AM Eastern Time** (`cron: "0 8 * * *"`, `timezone: "America/New_York"` — automatically adjusts for EST/EDT).
   - Supports manual `workflow_dispatch` with optional `run_date` (`YYYY-MM-DD`) and `force` (boolean).
   - Executes `python -m ingestion.daily_ingest` followed by `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`).
 
