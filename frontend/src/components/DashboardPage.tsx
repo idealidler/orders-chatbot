@@ -31,8 +31,6 @@ import { MonthlyTrendSection } from "./dashboard/MonthlyTrendSection";
 import { RevenueBridge } from "./dashboard/RevenueBridge";
 import { MultiSelectFilter } from "./MultiSelectFilter";
 
-const COLD_START_DISMISSED_KEY = "orders-cold-start-dismissed";
-
 export function DashboardPage({
   onAskQuestion,
   onMetricsLoaded,
@@ -46,13 +44,6 @@ export function DashboardPage({
   const [slowLoad, setSlowLoad] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [showColdNotice, setShowColdNotice] = useState<boolean>(() => {
-    try {
-      return window.sessionStorage.getItem(COLD_START_DISMISSED_KEY) !== "1";
-    } catch {
-      return true;
-    }
-  });
   const abortRef = useRef<AbortController | null>(null);
 
   const selectedYears = filters.years ?? [];
@@ -114,15 +105,6 @@ export function DashboardPage({
     return () => abortRef.current?.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters]);
-
-  function dismissColdNotice() {
-    setShowColdNotice(false);
-    try {
-      window.sessionStorage.setItem(COLD_START_DISMISSED_KEY, "1");
-    } catch {
-      // ignore storage errors
-    }
-  }
 
   function toggleYear(year: number) {
     setFilters((prev) => {
@@ -197,30 +179,6 @@ export function DashboardPage({
 
   return (
     <div className="mx-auto w-full max-w-[1380px] space-y-5 px-4 pb-12 pt-5 sm:px-6 lg:px-7">
-      {/* Dismissible cold-start disclaimer */}
-      {showColdNotice && (
-        <div
-          role="note"
-          className="flex items-start justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs text-[var(--muted)]"
-        >
-          <div className="flex items-start gap-2 leading-relaxed">
-            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--ink-secondary)]" />
-            <span>
-              <strong className="font-medium text-[var(--ink-secondary)]">Heads up:</strong>{" "}
-              If this is your first load in a while, numbers may take 30–60 seconds while the analytics service wakes up. Once warm, filtering and charts respond right away.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={dismissColdNotice}
-            aria-label="Dismiss cold start notice"
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
       {/* Row 1: Informational coverage metadata + single matched Refresh button */}
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="flex min-w-0 items-center gap-2 text-xs text-[var(--muted)]">
@@ -651,7 +609,7 @@ function DashboardSkeleton({ slow }: { slow: boolean }) {
     <div className="space-y-5" aria-busy="true" aria-label="Loading dashboard">
       {slow && (
         <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--muted)]">
-          Waking up the analytics service. First load can take 30 to 60 seconds... Good things come to those who are patient 😉
+          Waking up the analytics service. First load can take 30 to 60 seconds... This is your reminder to drink water 💧
         </div>
       )}
       <div className="grid grid-cols-1 gap-4 animate-pulse sm:grid-cols-2 xl:grid-cols-4">
