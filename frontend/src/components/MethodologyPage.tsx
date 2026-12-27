@@ -51,10 +51,10 @@ export function MethodologyPage({ dataProfile }: { dataProfile?: DataProfile | n
           <code>raw.ingestion_runs</code>. Staging views deduplicate the latest state per business key with explicit
           types (<code>DECIMAL(10,2)</code>, <code>INTEGER</code>, <code>DATE</code>).
         </Step>
-        <Step number="2" title="Core star schema, marts, and metric views">
-          <code>fct_orders</code>, <code>fct_order_items</code>, <code>dim_customers</code>, and{" "}
-          <code>dim_products</code> feed two reconciled chat marts (<code>obt_orders</code> and{" "}
-          <code>dim_customers</code> retaining {customerCount} accounts) plus <code>metrics.*</code> dashboard views.
+        <Step number="2" title="Core star schema and chat marts">
+          <code>core.fct_orders</code>, <code>core.fct_order_items</code>, <code>core.dim_customers</code>, and{" "}
+          <code>core.dim_products</code> power the Overview dashboard directly and feed two reconciled chat marts (
+          <code>marts.obt_orders</code> and <code>marts.dim_customers</code> retaining {customerCount} accounts).
         </Step>
         <Step number="3" title="dbt manifest grounds SQL generation">
           Column descriptions, grain rules, and live order-date coverage are pulled directly from dbt&apos;s generated{" "}

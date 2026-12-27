@@ -1,6 +1,6 @@
 # `orders_chatbot` — dbt-postgres Project
 
-Transforms append-only e-commerce records in Supabase Postgres (`raw.*`) into governed star-schema tables, Text-to-SQL marts, and dashboard metric views. See the [root README](../README.md) for full system setup and architecture.
+Transforms append-only e-commerce records in Supabase Postgres (`raw.*`) into governed star-schema tables and Text-to-SQL marts. See the [root README](../README.md) for full system setup and architecture.
 
 > **Important:** Run dbt through `dbt_runner.py` rather than calling `dbt` directly. `dbt_runner.py` parses `SUPABASE_DB_URL` into the `DBT_PG_*` variables expected by `profiles.yml` and sets `DBT_PROFILES_DIR`.
 
@@ -27,7 +27,6 @@ Custom schema names are written verbatim via `macros/generate_schema_name.sql` (
 | `staging` | Views | `stg_customers`, `stg_products`, `stg_orders`, `stg_order_items` (`DISTINCT ON` latest state) | 44 |
 | `core` | Tables | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date` (`2023-01-01`–`2028-12-31`), `fct_orders`, `fct_order_items` | 53 |
 | `marts` | Tables | `obt_orders` (line-item grain), `dim_customers` (customer grain incl. zero-order) | 53 |
-| `metrics` | Views | `kpi_summary`, `monthly_orders`, `revenue_by_category`, `revenue_by_segment_region` + `semantic_models.yml` (3 semantic models, 9 metrics) | — |
 | `tests/` | Singular assertions | `assert_fct_orders_total_matches_items`, `assert_marts_reconcile`, `assert_obt_first_item_flag_matches_orders` | 3 |
 
 **Total dbt data tests:** `153`.

@@ -24,7 +24,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Unique customers who placed at least one order (any status).",
     formula: "Count of distinct ordering customers",
     sql: "COUNT(DISTINCT customer_id) FROM filtered_orders",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders",
     location: "KPI card, Reconciliation",
   },
   {
@@ -40,7 +40,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Share of all orders that were Cancelled or Returned.",
     formula: "(Cancelled + Returned orders) ÷ Total orders × 100",
     sql: "((cancelled_orders + returned_orders) / NULLIF(total_orders, 0)) * 100",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders",
     location: "KPI card, Tooltip, Annual",
   },
   {
@@ -72,7 +72,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Official recognized revenue from Completed orders only.",
     formula: "Sum of line-item value for Completed orders",
     sql: "SUM(line_item_revenue) WHERE is_completed_order = true",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders, core.fct_order_items",
     location: "KPI card, Trend, All breakdowns",
   },
   {
@@ -80,7 +80,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Share of all orders that reached Completed status.",
     formula: "Completed orders ÷ Total orders × 100",
     sql: "(completed_orders / NULLIF(total_orders, 0)) * 100",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders",
     location: "Total orders card",
   },
   {
@@ -88,7 +88,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Combined value of orders across every status.",
     formula: "Completed + Returned + Cancelled + Processing value",
     sql: "SUM(order_total_amount)",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders",
     location: "Total orders, Trend, Reconciliation",
   },
   {
@@ -136,7 +136,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Share of orders returned. Product rows flag 12%+ in amber.",
     formula: "Returned orders ÷ Total orders × 100",
     sql: "(returned_orders / NULLIF(total_orders, 0)) * 100",
-    source: "metrics.kpi_summary",
+    source: "core.fct_orders",
     location: "KPI badge, Product table",
   },
   {
@@ -160,7 +160,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Completed revenue per registered account in a segment and region.",
     formula: "Completed revenue ÷ Registered accounts",
     sql: "completed_revenue / NULLIF(total_customers, 0)",
-    source: "metrics.revenue_by_segment_region",
+    source: "core.dim_customers, core.fct_orders",
     location: "Segment matrix",
   },
   {
@@ -168,7 +168,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "A category or product's percentage of total Completed revenue.",
     formula: "Item revenue ÷ Total Completed revenue × 100",
     sql: "(slice_completed_revenue / NULLIF(SUM(slice_completed_revenue) OVER (), 0)) * 100",
-    source: "metrics.revenue_by_category",
+    source: "core.fct_order_items, core.dim_products",
     location: "Category, Product table",
   },
   {
@@ -184,7 +184,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "A category's percentage of total Completed units sold.",
     formula: "Category units ÷ Total Completed units × 100",
     sql: "(category_units_sold / NULLIF(total_units_sold, 0)) * 100",
-    source: "metrics.revenue_by_category",
+    source: "core.fct_order_items, core.dim_products",
     location: "Category breakdown",
   },
   {
@@ -200,7 +200,7 @@ const RAW_DEFINITIONS: KpiDefinition[] = [
     summary: "Percent change vs prior year using matching active months only.",
     formula: "(Current period ÷ Prior period − 1) × 100",
     sql: "((current_rev - prior_rev) / NULLIF(prior_rev, 0)) * 100",
-    source: "metrics.monthly_orders",
+    source: "core.fct_orders",
     location: "Annual rollup",
   },
   {

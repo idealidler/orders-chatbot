@@ -45,12 +45,10 @@ flowchart TB
     Stg["dbt staging views (deduplicated latest state)"]
     Core["dbt core star schema (dims, facts, time spine)"]
     Marts["dbt marts tables (obt_orders, dim_customers)"]
-    Metrics["dbt metrics views + semantic_models.yml"]
     Manifest["target/manifest.json (LLM schema grounding)"]
 
     Ingest --> Raw --> Stg --> Core
     Core --> Marts
-    Core --> Metrics
     Marts --> Manifest
   end
 
@@ -66,8 +64,8 @@ flowchart TB
   UI["React 19 + Vite 8 + Recharts 3 UI (#dashboard / #chat)"]
 
   UI -->|"Filter params"| MetricsAPI
-  MetricsAPI -->|"Unfiltered views"| Metrics
-  MetricsAPI -->|"Filtered = ANY(%s)"| Core
+  MetricsAPI -->|"Direct core.* SQL"| Core
+  MetricsAPI -->|"last_ingested_at"| Raw
 
   UI -->|"Question + last 4 turns"| QueryAPI
   QueryAPI --> Manifest
@@ -113,8 +111,7 @@ Orders-chatbot/
 │   ├── models/
 │   │   ├── staging/                # 4 deduplicated views + sources.yml (44 tests)
 │   │   ├── core/                   # 5 star-schema tables (53 tests)
-│   │   ├── marts/                  # 2 Text-to-SQL mart tables (53 tests)
-│   │   └── metrics/                # 4 BI views + semantic_models.yml (9 metrics)
+│   │   └── marts/                  # 2 Text-to-SQL mart tables (53 tests)
 │   ├── seeds/                      # raw_customers (500), raw_orders (2,500), raw_order_items (7,407), raw_products (9)
 │   └── tests/                      # 3 singular SQL reconciliation assertions
 ├── backend/
@@ -152,11 +149,10 @@ Custom schemas are written verbatim via `macros/generate_schema_name.sql` (no `m
 
 | Schema | Objects | Purpose |
 | --- | --- | --- |
-| `raw` | `customers`, `orders`, `order_items`, `products`, `ingestion_runs` | Append-only source tables (`sources.yml` enforces `30h`/`72h` freshness on daily tables in CI & `daily_ingest.yml`; static `raw.products` excluded) |
+| `raw` | `customers`, `orders`, `order_items`, `products`, `ingestion_runs` | Append-only source tables (`sources.yml` enforces `30h`/`72h` freshness on daily tables in CI & `daily_ingest.yml`; static `raw.products` excluded); `raw.ingestion_runs` also supplies `last_ingested_at` |
 | `staging` (views) | `stg_customers`, `stg_products`, `stg_orders`, `stg_order_items` | Latest row per business key (`DISTINCT ON ... ORDER BY source_updated_at DESC, _raw_id DESC`), typed with 60-bit surrogate keys |
-| `core` (tables) | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date`, `fct_orders`, `fct_order_items` | Star schema + MetricFlow time spine (`2023-01-01` to `2028-12-31`); powers filtered dashboard queries |
+| `core` (tables) | `core_dim_customers` (aliased `core.dim_customers`), `dim_products`, `dim_date`, `fct_orders`, `fct_order_items` | Star schema + date spine (`2023-01-01` to `2028-12-31`); powers all dashboard queries directly (filtered and unfiltered) |
 | `marts` (tables) | `obt_orders` (line-item grain), `dim_customers` (customer grain incl. zero-order) | **Only schema accessible to Text-to-SQL.** Intentionally excludes `unit_cost` and `supplier` from `dim_products` so margin/cost/supplier questions refuse cleanly |
-| `metrics` (views) | `kpi_summary`, `monthly_orders`, `revenue_by_category`, `revenue_by_segment_region` + `semantic_models.yml` | Unfiltered dashboard KPIs and 3 semantic models / 9 metrics |
 
 ---
 

@@ -40,6 +40,7 @@ export function Header({
         <button
           type="button"
           onClick={onOpenArchitecture}
+          aria-label="View data pipeline architecture"
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 text-xs font-medium text-[var(--ink-secondary)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)]"
           title="View data pipeline architecture"
         >

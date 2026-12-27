@@ -213,6 +213,7 @@ function App() {
 
       <ArchitectureModal
         open={archModalOpen}
+        defaultTab={activePage === "chat" ? "chatbot" : "dashboard"}
         onClose={() => setArchModalOpen(false)}
         onOpenSchema={() => setActiveDrawer("data")}
       />
