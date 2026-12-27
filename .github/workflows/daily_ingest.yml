@@ -2,8 +2,12 @@ name: Daily Raw Ingestion & dbt Transform
 
 on:
   schedule:
-    # Runs daily at 8:00 AM Eastern Time (automatically handles EST/EDT transitions)
-    - cron: "0 8 * * *"
+    # Best-effort staggered backup ticks in Eastern Time (handles EST/EDT).
+    # GitHub's native cron scheduler can silently drop runs; use an external
+    # scheduler calling workflow_dispatch at 08:00 America/New_York as primary.
+    - cron: "7 8 * * *"
+      timezone: "America/New_York"
+    - cron: "29 8 * * *"
       timezone: "America/New_York"
   workflow_dispatch:
     inputs:
@@ -45,6 +49,7 @@ jobs:
           pip install -r backend/requirements.txt
 
       - name: Run daily synthetic ingestion
+        id: ingest
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           INPUT_RUN_DATE: ${{ inputs.run_date }}
@@ -60,6 +65,7 @@ jobs:
           python -m ingestion.daily_ingest "${args[@]}"
 
       - name: Check dbt source freshness, run models, tests, and docs on Supabase Postgres
+        if: steps.ingest.outputs.skipped != 'true'
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |

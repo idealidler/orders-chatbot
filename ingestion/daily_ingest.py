@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import date, datetime, time, timezone
+import os
 import random
 
 from .db import connect, has_successful_run, track_run
@@ -42,6 +43,15 @@ def _rand_ts_on_date(rng: random.Random, run_date: date) -> datetime:
     return datetime.combine(run_date, t, tzinfo=timezone.utc)
 
 
+def _write_github_output(key: str, value: str) -> None:
+    """Append a key=value output when running inside GitHub Actions."""
+    output_path = os.environ.get("GITHUB_OUTPUT", "").strip()
+    if not output_path:
+        return
+    with open(output_path, "a", encoding="utf-8") as fh:
+        fh.write(f"{key}={value}\n")
+
+
 def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> None:
     rng = random.Random(seed if seed is not None else run_date.toordinal())
 
@@ -51,6 +61,7 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
                 f"Skipping: {SOURCE_NAME} already succeeded for {run_date}. "
                 "Pass --force to run again."
             )
+            _write_github_output("skipped", "true")
             return
 
         with track_run(conn, SOURCE_NAME, run_date) as (batch_id, counts):
@@ -222,6 +233,7 @@ def run_daily(run_date: date, force: bool = False, seed: int | None = None) -> N
             f"order_events={counts['orders']} (incl. {num_updates} status updates), "
             f"order_items={counts['order_items']}"
         )
+        _write_github_output("skipped", "false")
 
 
 def main() -> None:

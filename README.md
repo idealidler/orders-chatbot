@@ -267,9 +267,43 @@ npm run preview
   - `data-and-backend` (Python 3.11): installs `backend/requirements.txt`, runs `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`), runs `unittest` suite, runs `run_eval.py --dry-run`.
   - `frontend` (Node 22): `npm ci`, `npm run lint`, `npm run build`.
 - **Daily Raw Ingestion & dbt Transform (`.github/workflows/daily_ingest.yml`)** — requires repo secret `SUPABASE_DB_URL`, concurrency group `daily-ingest`, 10-minute timeout:
-  - Runs daily at **8:00 AM Eastern Time** (`cron: "0 8 * * *"`, `timezone: "America/New_York"` — automatically adjusts for EST/EDT).
+  - Includes two staggered, off-minute GitHub `on.schedule` **backup** ticks in Eastern Time (`cron: "7 8 * * *"` and `cron: "29 8 * * *"`, both with `timezone: "America/New_York"` — automatically adjusts for EST/EDT). Because GitHub's native cron scheduler is best-effort and can drop runs, pair it with an external primary scheduler calling `workflow_dispatch` at `08:00 America/New_York` (see below).
   - Supports manual `workflow_dispatch` with optional `run_date` (`YYYY-MM-DD`) and `force` (boolean).
-  - Executes `python -m ingestion.daily_ingest` followed by `dbt_runner.py` (`deps`, `source freshness`, `run`, `test`, `docs generate`).
+  - **Double-fire fast-path:** `ingestion/daily_ingest.py` writes `skipped=true` to `GITHUB_OUTPUT` when exiting early because `run_date` already succeeded (without `--force`), and `skipped=false` when ingesting a batch. The dbt step (`deps`, `source freshness`, `run`, `test`, `docs generate`) checks `if: steps.ingest.outputs.skipped != 'true'`, so backup triggers skip redundant dbt rebuilds cleanly.
+
+#### External Scheduler Setup (One-Time, Recommended Primary)
+
+Both options trigger the existing `workflow_dispatch` endpoint (keeping Python + dbt in GitHub Actions) using a fine-grained GitHub PAT scoped strictly to `idealidler/orders-chatbot` with **`Actions: Read and write`** permission (rotate before expiry).
+
+- **Option A — `cron-job.org` (recommended primary on Free Tier):** Free, native `America/New_York` DST handling, failure alerts, and sends external traffic every morning to keep Supabase Free Tier awake.
+  - Schedule: daily at `08:00` (`America/New_York`).
+  - Method & URL: `POST https://api.github.com/repos/idealidler/orders-chatbot/actions/workflows/daily_ingest.yml/dispatches`
+  - Body: `{"ref":"main"}`
+  - Headers: `Authorization: Bearer <PAT>`, `Accept: application/vnd.github+json`, `X-GitHub-Api-Version: 2022-11-28`, `Content-Type: application/json`, `User-Agent: cron-job-org`
+- **Option B — Supabase `pg_cron` + `pg_net` + `vault` (self-contained alternative):** No extra vendor account. **Free Tier caveat:** Supabase pauses Free Tier projects after 7 days without external DB/API requests, and `pg_cron` does **not** count as activity (non-issue on Pro). Because `pg_cron` runs in UTC, schedule both `12:00Z` and `13:00Z` with a timezone guard so it fires once daily at 8:00 AM Eastern year-round:
+  ```sql
+  -- Enable pg_cron and pg_net extensions first, then store the PAT in Vault:
+  select vault.create_secret('<PAT>', 'github_actions_pat');
+
+  select cron.schedule(
+    'daily-ingest-dispatch',
+    '0 12,13 * * *',
+    $$
+    select net.http_post(
+      url := 'https://api.github.com/repos/idealidler/orders-chatbot/actions/workflows/daily_ingest.yml/dispatches',
+      headers := jsonb_build_object(
+        'Authorization', 'Bearer ' || (select decrypted_secret from vault.decrypted_secrets where name = 'github_actions_pat' limit 1),
+        'Accept', 'application/vnd.github+json',
+        'X-GitHub-Api-Version', '2022-11-28',
+        'Content-Type', 'application/json',
+        'User-Agent', 'supabase-pg-net'
+      ),
+      body := '{"ref":"main"}'::jsonb
+    )
+    where extract(hour from (now() at time zone 'America/New_York')) = 8;
+    $$
+  );
+  ```
 
 ---
 
