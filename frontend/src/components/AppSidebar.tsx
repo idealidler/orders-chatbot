@@ -1,7 +1,9 @@
+import { useEffect, useId, useRef, useState } from "react";
 import {
   BookMarked,
   BookOpen,
   Database,
+  Info,
   LayoutDashboard,
   MessageSquare,
   Plus,
@@ -139,7 +141,7 @@ export function AppSidebar({
       </nav>
 
       {/* Warehouse status footer */}
-      <div className="mt-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
+      <div className="relative mt-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 text-xs">
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1.5 font-medium text-[var(--ink)]">
             <span className="h-1.5 w-1.5 rounded-full bg-[var(--positive)]" aria-hidden="true" />
@@ -162,9 +164,10 @@ export function AppSidebar({
         )}
 
         {lastIngestedAt && (
-          <p className="mt-2 border-t border-[var(--border)] pt-2 text-[10.5px] text-[var(--muted)]">
-            Last load {formatTimestamp(lastIngestedAt)}
-          </p>
+          <div className="mt-2 flex items-center gap-1 border-t border-[var(--border)] pt-2 text-[10.5px] text-[var(--muted)]">
+            <span className="min-w-0 truncate">Last load {formatTimestamp(lastIngestedAt)}</span>
+            <LastLoadInfoButton />
+          </div>
         )}
       </div>
     </div>
@@ -191,6 +194,82 @@ export function AppSidebar({
         </div>
       )}
     </>
+  );
+}
+
+function LastLoadInfoButton() {
+  const [pinned, setPinned] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const tooltipId = useId();
+
+  useEffect(() => {
+    if (!pinned) return;
+    function onPointerDown(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setPinned(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setPinned(false);
+    }
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [pinned]);
+
+  const show = pinned || hovered || focused;
+
+  return (
+    <div
+      ref={rootRef}
+      className="inline-flex shrink-0 items-center"
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+    >
+      <button
+        type="button"
+        onClick={() => setPinned((v) => !v)}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        aria-label="How daily data loads work"
+        aria-expanded={show}
+        aria-describedby={show ? tooltipId : undefined}
+        className="flex h-4 w-4 items-center justify-center rounded-full text-[var(--muted)] transition hover:bg-[var(--surface-subtle)] hover:text-[var(--ink)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--border-strong)]"
+      >
+        <Info className="h-3 w-3" />
+      </button>
+
+      {show && (
+        <div
+          id={tooltipId}
+          role="tooltip"
+          className="absolute bottom-[calc(100%+8px)] left-0 right-0 z-50 rounded-xl border border-[var(--border-strong)] bg-[var(--surface)] p-3 text-[11.5px] leading-relaxed text-[var(--ink-secondary)] shadow-lg"
+        >
+          <div className="mb-1.5 border-b border-[var(--border)] pb-1 text-[11.5px] font-semibold text-[var(--ink)]">
+            Daily data load
+          </div>
+          <p>
+            A Python script (
+            <code className="font-mono text-[10.5px] text-[var(--ink)]">daily_ingest.py</code>)
+            generates synthetic customers, orders, and status updates, then appends them to
+            Supabase Postgres (<code className="font-mono text-[10.5px] text-[var(--ink)]">raw.*</code>).
+          </p>
+          <p className="mt-1.5">
+            A scheduled GitHub Actions workflow runs each morning (~8 AM ET), skips duplicate
+            dates, and runs dbt to refresh the warehouse models.
+          </p>
+          <p className="mt-1.5 text-[10.5px] text-[var(--muted)]">
+            Shows the latest successful run in{" "}
+            <code className="font-mono text-[10px]">raw.ingestion_runs</code>.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
